@@ -258,10 +258,10 @@ export default function Finder() {
     <>
       <header className="wrap">
         <nav>
-          <span className="logo">
+          <a className="logo" href="/" aria-label="playmango 홈">
             <Logo />
             playmango
-          </span>
+          </a>
           <span className="sp" />
           <a href="#results">추천 장소</a>
           <a href="#how">리뷰 원칙</a>
