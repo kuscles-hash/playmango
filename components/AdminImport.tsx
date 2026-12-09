@@ -81,6 +81,11 @@ export default function AdminImport() {
     }
     const fresh = rows.filter((r) => !known.has(r.id)).length;
     say(`${name}: 관광지 ${d.scanned}곳 중 아이와 갈 만한 곳 ${found.length}곳 · 새로 ${fresh}곳, 바뀐 곳 ${rows.length - fresh}곳 (호출 ${d.calls}번)`);
+    if (!d.scanned && Array.isArray(d.debug) && d.debug.length) {
+      say(`${name}: 관광공사 응답이 비어 있어요. 아래 내용을 캡처해 보내주세요.`);
+      for (const line of d.debug) say(`↳ ${line}`);
+      throw new Error("관광공사가 0곳이라고 답해서 멈췄어요");
+    }
   }
 
   async function runList() {

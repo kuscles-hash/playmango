@@ -15,8 +15,8 @@ import type { Place, PlaceInfo } from "@/lib/types";
 
 const KOR = "https://apis.data.go.kr/B551011/KorService2";
 const WITH = "https://apis.data.go.kr/B551011/KorWithService2";
-const PAGE = 500;
-const MAX_PAGES = 20;
+const PAGE = 100; // 공공데이터는 한 번에 받는 줄 수에 상한이 있을 수 있어 넉넉히 작게 받아요
+const MAX_PAGES = 60;
 const DETAIL_BATCH = 10;
 
 class TourError extends Error {}
@@ -66,17 +66,36 @@ async function call(base: string, op: string, params: Record<string, string>, ke
   const body = data.response?.body ?? {};
   const raw = body.items?.item ?? [];
   const items: Record<string, unknown>[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  return { items, total: Number(body.totalCount ?? items.length) };
+  // 결과가 비었을 때 원인을 볼 수 있게 응답 앞부분을 남겨요 (키는 가려요)
+  const rawText = items.length ? "" : text.replace(/\s+/g, " ").slice(0, 400).split(key).join("***");
+  return { items, total: Number(body.totalCount ?? items.length), raw: rawText };
 }
+
+/** 예전 지역 코드 (법정동 코드로 결과가 없을 때 한 번 더 물어봐요) */
+const OLD_AREA: Record<string, string> = {
+  "11": "1", "28": "2", "30": "3", "27": "4", "29": "5", "26": "6", "31": "7", "36": "8",
+  "41": "31", "51": "32", "43": "33", "44": "34", "47": "35", "48": "36", "52": "37", "46": "38", "50": "39",
+};
+
+const debug: string[] = [];
 
 async function listAll(base: string, params: Record<string, string>, key: string) {
   const out: Record<string, unknown>[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const { items, total } = await call(base, "areaBasedList2", { ...params, numOfRows: String(PAGE), pageNo: String(page), arrange: "A" }, key);
+    const { items, total, raw } = await call(base, "areaBasedList2", { ...params, numOfRows: String(PAGE), pageNo: String(page), arrange: "A" }, key);
+    if (page === 1 && !items.length && raw) debug.push(`${base.split("/").pop()} ${JSON.stringify(params)} → ${raw}`);
     out.push(...items);
     if (!items.length || out.length >= total) break;
   }
   return out;
+}
+
+/** 법정동 코드로 먼저 찾고, 하나도 없으면 예전 지역 코드(areaCode)로 다시 찾아요 */
+async function listRegion(base: string, regnCd: string, extra: Record<string, string>, key: string) {
+  const first = await listAll(base, { lDongRegnCd: regnCd, ...extra }, key);
+  if (first.length || !OLD_AREA[regnCd]) return { items: first, extraCalls: 0 };
+  const second = await listAll(base, { areaCode: OLD_AREA[regnCd], ...extra }, key);
+  return { items: second, extraCalls: 1 };
 }
 
 export async function GET(req: Request) {
@@ -88,13 +107,15 @@ export async function GET(req: Request) {
   const region = REGION_LIST.find((r) => r.code === url.searchParams.get("region"));
   if (url.searchParams.get("op") !== "list" || !region) return NextResponse.json({ error: "op=list&region=코드 로 불러주세요" }, { status: 400 });
 
+  debug.length = 0;
   try {
     let calls = 0;
     const found: { place: Place; info: PlaceInfo; type: string; modified: string }[] = [];
     let scanned = 0;
     for (const type of CONTENT_TYPES) {
-      const items = (await listAll(KOR, { lDongRegnCd: region.code, contentTypeId: type }, key)) as unknown as TourListItem[];
-      calls += Math.max(1, Math.ceil(items.length / PAGE));
+      const got = await listRegion(KOR, region.code, { contentTypeId: type }, key);
+      const items = got.items as unknown as TourListItem[];
+      calls += Math.max(1, Math.ceil(items.length / PAGE)) + got.extraCalls;
       scanned += items.length;
       for (const it of items) {
         const place = placeFromList(it);
@@ -104,9 +125,9 @@ export async function GET(req: Request) {
     // 무장애 여행 정보에 있는 곳이면 수유실·유모차 정보를 더 받을 수 있어요
     let bfIds: string[] = [];
     try {
-      const bf = await listAll(WITH, { lDongRegnCd: region.code }, key);
-      calls += Math.max(1, Math.ceil(bf.length / PAGE));
-      bfIds = bf.map((b) => String(b.contentid));
+      const bf = await listRegion(WITH, region.code, {}, key);
+      calls += Math.max(1, Math.ceil(bf.items.length / PAGE)) + bf.extraCalls;
+      bfIds = bf.items.map((b) => String(b.contentid));
     } catch (e) {
       // 무장애 정보는 없어도 괜찮아요
       console.warn("bf list", e instanceof Error ? e.message : e);
@@ -116,6 +137,7 @@ export async function GET(req: Request) {
       region: region.name,
       scanned,
       calls,
+      debug: scanned ? [] : debug.slice(0, 2),
       places: found.map((f) => ({ ...f, bf: bfSet.has(f.place.id.replace(/^kto-/, "")) })),
     });
   } catch (e) {
