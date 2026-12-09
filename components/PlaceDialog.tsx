@@ -2,16 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Thumb } from "./Art";
-import { formatMinutes, travelMinutes } from "@/lib/geo";
+import { formatMinutes } from "@/lib/geo";
 import { ACT, AGE, CROWD, DAY, FAC, FEE, IO, PLAY, WAIT, WX, WX_KEYS, ageGroupOf, yearsLabel } from "@/lib/labels";
-import type { Place, Play, Query, Review, Wait, WxKey } from "@/lib/types";
+import type { Place, Play, ProofStatus, Query, Review, ReviewInput, Wait, WxKey } from "@/lib/types";
 
 interface Props {
   place: Place | null;
   query: Query;
   reviews: Review[];
-  mine: Review | undefined;
-  onSave: (r: Review) => void;
+  minutes: number | null;
+  liveRoute: boolean;
+  fromLabel: string;
+  shared: boolean;
+  signedIn: boolean;
+  onLogin: () => void;
+  onSave: (r: ReviewInput, photo: File | null) => Promise<void>;
   onClose: () => void;
 }
 
@@ -20,8 +25,16 @@ const localToday = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export default function PlaceDialog({ place, query, reviews, mine, onSave, onClose }: Props) {
+export function ProofBadge({ status, mine }: { status: ProofStatus; mine: boolean }) {
+  if (status === "ok") return <span className="vb ok">✓ 방문 인증</span>;
+  if (status === "pending") return <span className="vb wait">인증 확인 중</span>;
+  if (status === "no" && mine) return <span className="vb no">인증 반려</span>;
+  return null;
+}
+
+export default function PlaceDialog(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const { place, onClose } = props;
 
   useEffect(() => {
     const d = ref.current;
@@ -39,23 +52,24 @@ export default function PlaceDialog({ place, query, reviews, mine, onSave, onClo
         if (e.target === ref.current) ref.current?.close();
       }}
     >
-      {place && <Detail key={place.id} place={place} query={query} reviews={reviews} mine={mine} onSave={onSave} close={() => ref.current?.close()} />}
+      {place && <Detail key={place.id} {...props} place={place} close={() => ref.current?.close()} />}
     </dialog>
   );
 }
 
-function Detail({ place: p, query: q, reviews, mine, onSave, close }: Omit<Props, "place" | "onClose"> & { place: Place; close: () => void }) {
+function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, shared, signedIn, onLogin, onSave, close }: Props & { place: Place; close: () => void }) {
   const list = reviews
     .filter((r) => r.placeId === p.id)
     .sort(
       (a, b) =>
         Number(ageGroupOf(b.years) === q.age) - Number(ageGroupOf(a.years) === q.age) ||
+        Number(b.proofStatus === "ok") - Number(a.proofStatus === "ok") ||
         Number(b.wx === q.wx) - Number(a.wx === q.wx) ||
         b.date.localeCompare(a.date),
     );
   const same = list.filter((r) => ageGroupOf(r.years) === q.age);
   const pct = (n: number) => (same.length ? `${Math.round((n / same.length) * 100)}%` : "–");
-  const minutes = travelMinutes(q.from, p);
+  const mine = list.find((r) => r.mine);
 
   return (
     <>
@@ -85,21 +99,27 @@ function Detail({ place: p, query: q, reviews, mine, onSave, close }: Omit<Props
           <div className="fact">입장료<b>{FEE[p.fee]}</b></div>
           <div className="fact">활동<b>{p.act.map((a) => ACT[a]).join(", ")}</b></div>
           <div className="fact">{DAY[q.day]} 혼잡도<b>{CROWD[p.crowd[q.day === "we" ? 1 : 0]]}</b></div>
-          {minutes !== null && <div className="fact">{q.from}에서<b>{formatMinutes(minutes)}</b></div>}
+          {minutes !== null && (
+            <div className="fact">
+              {fromLabel}에서 {liveRoute ? "(길찾기)" : "(어림)"}
+              <b>{formatMinutes(minutes)}</b>
+            </div>
+          )}
         </div>
         <div>
           <h3 className="h3">{AGE[q.age]} 아이 부모들의 실제 경험</h3>
           <div className="sum">
             <div>잘 놀았다<b>{pct(same.filter((r) => r.play === "good").length)}</b></div>
             <div>유모차 다닐 만했다<b>{pct(same.filter((r) => r.stroller).length)}</b></div>
-            <div>리뷰 수<b>{same.length}개</b></div>
+            <div>리뷰 수 (인증)<b>{same.length}개 ({same.filter((r) => r.proofStatus === "ok").length})</b></div>
           </div>
         </div>
         <div>
           {list.length ? (
             list.map((r) => (
-              <div className="rv" key={r.placeId + r.savedAt}>
+              <div className="rv" key={r.id ?? r.placeId + r.savedAt}>
                 <div className="tags">
+                  <ProofBadge status={r.proofStatus} mine={r.mine} />
                   <span>{yearsLabel(r.years)} 아이</span>
                   <span>{DAY[r.day]}</span>
                   <span>{WX[r.wx]}</span>
@@ -107,10 +127,11 @@ function Detail({ place: p, query: q, reviews, mine, onSave, close }: Omit<Props
                   <span>대기 {WAIT[r.wait]}</span>
                   {r.stroller && <span>유모차 OK</span>}
                   {r.nursing && <span>수유실 이용</span>}
+                  {r.mine && <span className="me">내 리뷰</span>}
                 </div>
                 <p>
                   <b>{PLAY[r.play]}</b>
-                  {r.text && ` · ${r.text}`}
+                  {r.body && ` · ${r.body}`}
                 </p>
                 {r.warn && <p className="warn">주의: {r.warn}</p>}
               </div>
@@ -119,49 +140,57 @@ function Detail({ place: p, query: q, reviews, mine, onSave, close }: Omit<Props
             <p className="note">아직 리뷰가 없어요. 다녀오셨다면 첫 리뷰를 남겨주세요.</p>
           )}
         </div>
-        <ReviewForm placeId={p.id} defaults={{ wx: q.wx }} mine={mine} onSave={onSave} />
+        {shared && !signedIn ? (
+          <div className="rf">
+            <h3 className="h3">다녀오셨나요?</h3>
+            <p className="note">리뷰는 로그인한 분만 쓸 수 있어요. 한 사람이 장소마다 리뷰 하나만 남길 수 있어서 믿을 수 있는 리뷰가 쌓여요.</p>
+            <button className="submit" type="button" onClick={onLogin}>로그인하고 리뷰 쓰기</button>
+          </div>
+        ) : (
+          <ReviewForm placeId={p.id} defaultWx={q.wx} mine={mine} shared={shared} onSave={onSave} />
+        )}
       </div>
     </>
   );
 }
 
-function ReviewForm({ placeId, defaults, mine, onSave }: { placeId: string; defaults: { wx: WxKey }; mine?: Review; onSave: (r: Review) => void }) {
+function ReviewForm({ placeId, defaultWx, mine, shared, onSave }: { placeId: string; defaultWx: WxKey; mine?: Review; shared: boolean; onSave: Props["onSave"] }) {
   const [date, setDate] = useState(mine?.date ?? "");
-  const [wx, setWx] = useState<WxKey>(mine?.wx ?? defaults.wx);
+  const [wx, setWx] = useState<WxKey>(mine?.wx ?? defaultWx);
   const [years, setYears] = useState(mine ? String(mine.years) : "");
   const [play, setPlay] = useState<Play | "">(mine?.play ?? "");
   const [wait, setWait] = useState<Wait | "">(mine?.wait ?? "");
   const [stroller, setStroller] = useState(mine?.stroller ?? false);
   const [nursing, setNursing] = useState(mine?.nursing ?? false);
-  const [text, setText] = useState(mine?.text ?? "");
+  const [body, setBody] = useState(mine?.body ?? "");
   const [warn, setWarn] = useState(mine?.warn ?? "");
+  const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [sentPhoto, setSentPhoto] = useState(false);
   const today = localToday();
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSaved(false);
     if (!date || !years || !play || !wait) return setError("방문한 날, 아이 나이, 놀 수 있었는지, 대기 시간을 골라주세요.");
     if (date > today) return setError("오늘 이후 날짜는 고를 수 없어요.");
     const visited = new Date(`${date}T00:00`);
     if (Date.now() - visited.getTime() > 365 * 864e5) return setError("1년 안에 다녀온 곳만 리뷰할 수 있어요.");
+    if (photo && !/^image\/(jpeg|png|webp|heic|heif)$/.test(photo.type)) return setError("사진 파일(JPG, PNG)만 올릴 수 있어요.");
     setError("");
-    onSave({
-      placeId,
-      date,
-      day: [0, 6].includes(visited.getDay()) ? "we" : "wd",
-      wx,
-      years: Number(years),
-      play,
-      wait,
-      stroller,
-      nursing,
-      text: text.trim(),
-      warn: warn.trim(),
-      savedAt: Date.now(),
-    });
-    setSaved(true);
+    setState("saving");
+    try {
+      await onSave(
+        { placeId, date, day: [0, 6].includes(visited.getDay()) ? "we" : "wd", wx, years: Number(years), play, wait, stroller, nursing, body: body.trim(), warn: warn.trim() },
+        photo,
+      );
+      setSentPhoto(!!photo);
+      setPhoto(null);
+      setState("saved");
+    } catch (err) {
+      setState("idle");
+      setError(err instanceof Error && err.message ? `저장하지 못했어요: ${err.message}` : "저장하지 못했어요. 잠시 뒤 다시 시도해주세요.");
+    }
   }
 
   return (
@@ -224,20 +253,34 @@ function ReviewForm({ placeId, defaults, mine, onSave }: { placeId: string; defa
       </div>
       <label className="fld">
         한 줄 후기
-        <input maxLength={120} value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 모래놀이장이 넓고 그늘이 많았어요" />
+        <input maxLength={120} value={body} onChange={(e) => setBody(e.target.value)} placeholder="예: 모래놀이장이 넓고 그늘이 많았어요" />
       </label>
       <label className="fld">
         다른 부모가 꼭 알아야 할 점
         <input maxLength={120} value={warn} onChange={(e) => setWarn(e.target.value)} placeholder="예: 키 100cm 미만은 탈 게 거의 없어요" />
       </label>
       <div className="proof">
-        <span>방문 인증 사진 (입장권·영수증)</span>
-        <span className="note">로그인 기능과 함께 다음 단계에서 열려요. 사진은 운영자만 확인하게 될 거예요.</span>
+        <label htmlFor="proofFile">
+          방문 인증 사진 (입장권·영수증){mine && <> <ProofBadge status={mine.proofStatus} mine /></>}
+        </label>
+        {shared ? (
+          <>
+            <input id="proofFile" type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+            <span className="note">
+              사진은 운영자만 확인하고 다른 사람에게는 보이지 않아요. 카드번호와 이름은 가리고 찍어주세요.
+              {mine && mine.proofStatus !== "none" && " 새 사진을 올리면 다시 확인해요."}
+            </span>
+          </>
+        ) : (
+          <span className="note">로그인 기능이 켜지면 사진을 올릴 수 있어요.</span>
+        )}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
-      {saved && !error && <p className="ok" role="status">저장했어요.</p>}
-      <button className="submit" type="submit">{mine ? "리뷰 고치기" : "리뷰 올리기"}</button>
-      <p className="note">첫 버전에서는 리뷰가 이 브라우저에만 저장돼요. 다음 단계에서 로그인과 함께 모두가 보는 리뷰로 바뀌어요.</p>
+      {state === "saved" && !error && <p className="ok" role="status">저장했어요.{sentPhoto ? " 운영자가 사진을 확인하면 인증 표시가 붙어요." : ""}</p>}
+      <button className="submit" type="submit" disabled={state === "saving"}>
+        {state === "saving" ? "저장하는 중…" : mine ? "리뷰 고치기" : "리뷰 올리기"}
+      </button>
+      {!shared && <p className="note">지금은 리뷰가 이 브라우저에만 저장돼요.</p>}
     </form>
   );
 }

@@ -39,7 +39,7 @@ export interface Query {
   wx: WxKey;
   age: AgeGroup;
   region: string; // "all" 또는 지역 이름
-  from: string; // "" 또는 출발 위치 이름
+  from: string; // "" · 출발 위치 이름 · "here"(현재 위치)
   dist: "all" | "30" | "60" | "120";
   fee: "all" | "0" | "1";
   act: "all" | Activity;
@@ -49,7 +49,11 @@ export interface Query {
 export type Play = "good" | "ok" | "hard";
 export type Wait = "0" | "1" | "2";
 
+export type ProofStatus = "none" | "pending" | "ok" | "no";
+
 export interface Review {
+  /** 공유 저장소의 리뷰 id (브라우저 저장일 때는 없음) */
+  id?: string;
   placeId: string;
   /** 방문 날짜 YYYY-MM-DD */
   date: string;
@@ -61,7 +65,13 @@ export interface Review {
   wait: Wait;
   stroller: boolean;
   nursing: boolean;
-  text: string;
+  body: string;
   warn: string;
   savedAt: number;
+  proofStatus: ProofStatus;
+  /** 지금 보고 있는 사람이 쓴 리뷰인지 */
+  mine: boolean;
 }
+
+/** 리뷰 쓰기 화면에서 넘기는 값 */
+export type ReviewInput = Omit<Review, "id" | "savedAt" | "proofStatus" | "mine">;

@@ -1,4 +1,3 @@
-import { travelMinutes } from "./geo";
 import { AGE, DAY, WX, WX_KEYS, ageGroupOf } from "./labels";
 import type { Place, Query, Review } from "./types";
 
@@ -25,7 +24,7 @@ const playValue = { good: 1, ok: 0.5, hard: 0 } as const;
  * 날씨 40 + 나이 40 + 혼잡도 10 + 유모차 10, 멀수록 조금 감점.
  * 같은 나이 구간의 실제 리뷰가 있으면 점수를 리뷰 쪽으로 끌어당겨요 (리뷰 5개면 50%까지).
  */
-export function scorePlace(place: Place, q: Query, reviews: Review[]): Scored {
+export function scorePlace(place: Place, q: Query, reviews: Review[], minutesOf: (p: Place) => number | null): Scored {
   const w = place.weather[WX_KEYS.indexOf(q.wx)];
   const a = place.age[q.age];
   const crowd = place.crowd[q.day === "we" ? 1 : 0];
@@ -33,7 +32,7 @@ export function scorePlace(place: Place, q: Query, reviews: Review[]): Scored {
 
   let score = (w / 3) * 40 + (a / 3) * 40 + ((3 - crowd) / 2) * 10 + (strollerOk ? 10 : 0);
 
-  const minutes = travelMinutes(q.from, place);
+  const minutes = minutesOf(place);
   if (minutes !== null && minutes !== Infinity) score -= Math.max(0, Math.round((minutes - 30) / 15));
 
   const same = reviews.filter((r) => r.placeId === place.id && ageGroupOf(r.years) === q.age);
@@ -62,8 +61,8 @@ export function scorePlace(place: Place, q: Query, reviews: Review[]): Scored {
   return { place, score: Math.max(0, Math.round(score)), reasons, minutes, fits: a > 0 && w > 0, passes };
 }
 
-export function rank(places: Place[], q: Query, reviews: Review[]) {
-  const inRegion = places.filter((p) => q.region === "all" || p.region === q.region).map((p) => scorePlace(p, q, reviews));
+export function rank(places: Place[], q: Query, reviews: Review[], minutesOf: (p: Place) => number | null) {
+  const inRegion = places.filter((p) => q.region === "all" || p.region === q.region).map((p) => scorePlace(p, q, reviews, minutesOf));
   const fitting = inRegion.filter((x) => x.fits);
   const shown = fitting
     .filter((x) => x.passes)

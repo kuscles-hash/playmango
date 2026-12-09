@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ORIGINS } from "@/lib/geo";
+import { HERE, ORIGINS } from "@/lib/geo";
 import { ACT, AGE, AGE_GROUPS, DAY, DIST_OPTIONS, FAC, FEE_OPTIONS, WX, WX_KEYS } from "@/lib/labels";
 import { REGIONS } from "@/lib/places";
 import type { FacKey, Query } from "@/lib/types";
@@ -86,6 +86,7 @@ export default function SearchBar({ draft, onChange, onSearch }: Props) {
           onChange={(e) => onChange({ ...draft, from: e.target.value, dist: e.target.value ? draft.dist : "all" })}
         >
           <option value="">선택 안 함</option>
+          <option value={HERE}>현재 위치</option>
           {Object.keys(ORIGINS).map((o) => (
             <option key={o}>{o}</option>
           ))}

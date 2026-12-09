@@ -17,15 +17,31 @@ export const ORIGINS: Record<string, [number, number]> = {
   제주: [33.5, 126.53],
 };
 
+/** 날씨를 볼 때 쓰는 지역 중심 좌표 */
+export const REGION_CENTER: Record<string, [number, number]> = {
+  서울: [37.5665, 126.978],
+  경기: [37.2636, 127.0286],
+  인천: [37.4563, 126.7052],
+  부산: [35.1796, 129.0756],
+  제주: [33.4996, 126.5312],
+};
+
+export const HERE = "here";
+
+/** 출발 위치 값("" · 이름 · "here")을 좌표로 바꿔요 */
+export function originPoint(from: string, here: [number, number] | null): [number, number] | null {
+  if (from === HERE) return here;
+  return ORIGINS[from] ?? null;
+}
+
 const isJeju = (lat: number) => lat < 34;
 
 /**
  * 차로 걸리는 시간 어림값(분).
  * 직선거리 x1.35를 도로 거리로 보고, 처음 15km는 시내 속도, 그 뒤는 고속도로 속도로 계산한 뒤 주차 10분을 더해요.
- * 다음 단계에서 지도 길찾기 API로 바꿀 자리예요.
+ * 카카오 길찾기 키가 없거나 응답이 없을 때 쓰는 값이에요.
  */
-export function travelMinutes(from: string, place: Place): number | null {
-  const o = ORIGINS[from];
+export function travelMinutes(o: [number, number] | null, place: Place): number | null {
   if (!o) return null;
   if (isJeju(o[0]) !== isJeju(place.ll[0])) return Infinity; // 제주 <-> 육지는 비행기나 배가 필요해요
   const R = 6371;

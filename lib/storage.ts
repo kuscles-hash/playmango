@@ -27,6 +27,21 @@ function write(key: string, value: unknown) {
 export const loadQuery = () => read<Partial<Query>>(QUERY_KEY);
 export const saveQuery = (q: Query) => write(QUERY_KEY, q);
 
-/** 장소 id -> 내 리뷰 (한 장소에 하나) */
-export const loadMyReviews = () => read<Record<string, Review>>(REVIEW_KEY) ?? {};
+/** 장소 id -> 내 리뷰 (한 장소에 하나). 첫 버전에서 "text" 로 저장한 후기도 그대로 읽어요. */
+export function loadMyReviews(): Record<string, Review> {
+  const raw = read<Record<string, Partial<Review> & { text?: string }>>(REVIEW_KEY) ?? {};
+  const out: Record<string, Review> = {};
+  for (const [id, r] of Object.entries(raw)) {
+    if (!r || typeof r !== "object" || !r.date || r.years == null || !r.play) continue;
+    out[id] = {
+      ...(r as Review),
+      placeId: r.placeId ?? id,
+      body: r.body ?? r.text ?? "",
+      warn: r.warn ?? "",
+      proofStatus: "none",
+      mine: true,
+    };
+  }
+  return out;
+}
 export const saveMyReviews = (all: Record<string, Review>) => write(REVIEW_KEY, all);
