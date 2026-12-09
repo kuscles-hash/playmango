@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Thumb } from "./Art";
+import Photo from "./Photo";
+import { loadInfo } from "@/lib/placeStore";
 import { formatMinutes } from "@/lib/geo";
-import { ACT, AGE, CROWD, DAY, FAC, FEE, IO, PLAY, WAIT, WX, WX_KEYS, ageGroupOf, yearsLabel } from "@/lib/labels";
-import type { Place, Play, ProofStatus, Query, Review, ReviewInput, Wait, WxKey } from "@/lib/types";
+import { ACT, AGE, CROWD, DAY, FAC, IO, PLAY, WAIT, WX, WX_KEYS, ageGroupOf, feeLabel, yearsLabel } from "@/lib/labels";
+import type { Place, PlaceInfo, Play, ProofStatus, Query, Review, ReviewInput, Wait, WxKey } from "@/lib/types";
 
 interface Props {
   place: Place | null;
@@ -70,12 +72,17 @@ function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, sh
   const same = list.filter((r) => ageGroupOf(r.years) === q.age);
   const pct = (n: number) => (same.length ? `${Math.round((n / same.length) * 100)}%` : "–");
   const mine = list.find((r) => r.mine);
+  const [info, setInfo] = useState<PlaceInfo | null>(null);
+  useEffect(() => {
+    if (p.origin === "kto") loadInfo(p.id).then(setInfo).catch(() => {});
+  }, [p.id, p.origin]);
+  const kto = p.origin === "kto";
 
   return (
     <>
       <div className="dh">
         <div className="thumb">
-          <Thumb kind={p.kind} />
+          {p.image ? <Photo src={p.image} kind={p.kind} /> : <Thumb kind={p.kind} />}
         </div>
         <button className="x" onClick={close} aria-label="닫기">×</button>
       </div>
@@ -84,19 +91,25 @@ function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, sh
           <h2 id="dTitle">{p.name}</h2>
           <div className="meta">
             {p.region} · {IO[p.io]}
-            {!p.checked && <span className="est">추정 정보</span>}
+            {kto ? <span className="src">관광공사</span> : !p.checked && <span className="est">추정 정보</span>}
           </div>
           <p className="tip">{p.tip}</p>
-          {!p.checked && <p className="note">아래 정보는 아직 공식 출처로 확인하지 않은 어림값이에요. 가기 전에 시설 홈페이지를 확인해주세요.</p>}
+          {kto ? (
+            <p className="note">
+              주소·운영 시간·요금·편의시설은 한국관광공사 공공데이터예요{info?.updated && ` (${info.updated} 수정)`}. 나이·날씨 점수는 장소 종류로 어림하고, 리뷰가 쌓이면 바뀌어요.
+            </p>
+          ) : (
+            !p.checked && <p className="note">아래 정보는 아직 공식 출처로 확인하지 않은 어림값이에요. 가기 전에 시설 홈페이지를 확인해주세요.</p>
+          )}
         </div>
         <div className="facts">
           {(Object.keys(FAC) as (keyof typeof FAC)[]).map((k) => (
             <div className="fact" key={k}>
               {FAC[k]}
-              <b>{p.fac[k] ? "가능" : "어려움"}</b>
+              <b>{p.fac[k] === null ? "정보 없음" : p.fac[k] ? "가능" : "어려움"}</b>
             </div>
           ))}
-          <div className="fact">입장료<b>{FEE[p.fee]}</b></div>
+          <div className="fact">입장료<b>{feeLabel(p.fee)}</b></div>
           <div className="fact">활동<b>{p.act.map((a) => ACT[a]).join(", ")}</b></div>
           <div className="fact">{DAY[q.day]} 혼잡도<b>{CROWD[p.crowd[q.day === "we" ? 1 : 0]]}</b></div>
           {minutes !== null && (
@@ -106,6 +119,19 @@ function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, sh
             </div>
           )}
         </div>
+        {info && (info.addr || info.hours || info.closed || info.feeText || info.tel) && (
+          <dl className="info">
+            {info.addr && (<><dt>주소</dt><dd>{info.addr}</dd></>)}
+            {info.hours && (<><dt>운영 시간</dt><dd>{info.hours}</dd></>)}
+            {info.closed && (<><dt>쉬는 날</dt><dd>{info.closed}</dd></>)}
+            {info.feeText && (<><dt>요금</dt><dd>{info.feeText}</dd></>)}
+            {info.parkingText && (<><dt>주차</dt><dd>{info.parkingText}</dd></>)}
+            {info.strollerText && (<><dt>유모차</dt><dd>{info.strollerText}</dd></>)}
+            {info.nursingText && (<><dt>수유실</dt><dd>{info.nursingText}</dd></>)}
+            {info.ageText && (<><dt>체험 나이</dt><dd>{info.ageText}</dd></>)}
+            {info.tel && (<><dt>문의</dt><dd>{info.tel}</dd></>)}
+          </dl>
+        )}
         <div>
           <h3 className="h3">{AGE[q.age]} 아이 부모들의 실제 경험</h3>
           <div className="sum">

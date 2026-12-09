@@ -7,12 +7,17 @@ import PlaceDialog from "./PlaceDialog";
 import SearchBar from "./SearchBar";
 import { HERE, ORIGINS, REGION_CENTER, originPoint, travelMinutes } from "@/lib/geo";
 import { ACT, AGE, DAY, DIST_OPTIONS, FAC, FEE_OPTIONS, WX, topic } from "@/lib/labels";
-import { PLACES, REGIONS } from "@/lib/places";
+import { PLACES } from "@/lib/places";
+import { loadPlaces } from "@/lib/placeStore";
+import { REGIONS } from "@/lib/regions";
 import { isShared, listReviews, saveReview } from "@/lib/reviews";
 import { rank } from "@/lib/score";
 import { loadQuery, saveQuery } from "@/lib/storage";
 import { LOGIN_PROVIDERS, PROVIDER_LABEL, supabase, type LoginProvider } from "@/lib/supabase";
 import type { Place, Query, Review, ReviewInput, WxKey } from "@/lib/types";
+
+const PAGE_SIZE = 30;
+const ROUTE_BATCH = 30;
 
 const BASE: Query = { day: "we", wx: "sun", age: 1, region: "all", from: "", dist: "all", fee: "all", act: "all", fac: [] };
 
@@ -69,7 +74,21 @@ export default function Finder() {
   const [here, setHere] = useState<[number, number] | null>(null);
   const [live, setLive] = useState<LiveWeather | null>(null);
   const wxTouched = useRef(false);
-  const [routes, setRoutes] = useState<{ key: string; minutes: Record<string, number> } | null>(null);
+  // 길찾기 결과: 장소 id -> 분 (null 이면 물어봤지만 답이 없었던 곳)
+  const [routes, setRoutes] = useState<{ key: string; minutes: Record<string, number | null> } | null>(null);
+
+  // 장소: 공공데이터를 불러왔으면 그것, 아니면 예시 장소
+  const [places, setPlaces] = useState<Place[]>(PLACES);
+  const [fromDb, setFromDb] = useState(false);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  useEffect(() => {
+    loadPlaces()
+      .then((r) => {
+        setPlaces(r.places);
+        setFromDb(r.fromDb);
+      })
+      .catch(() => setNotice("장소를 불러오지 못해 예시 장소를 보여드려요. 잠시 뒤 새로고침해주세요."));
+  }, []);
 
   // 브라우저에서만 알 수 있는 값은 화면이 뜬 뒤에 불러와요
   useEffect(() => {
@@ -165,23 +184,16 @@ export default function Finder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weatherKey]);
 
-  // 길찾기 시간: 검색한 출발 위치 기준
+  // 길찾기 시간: 검색한 출발 위치 기준. 화면에 보이는 장소만 카카오에 물어봐요.
   const origin = originPoint(query.from, here);
   const originKey = pointKey(origin);
-  useEffect(() => {
-    if (!originKey) return;
-    const [lat, lng] = originKey.split(",");
-    const ctrl = new AbortController();
-    fetch(`/api/travel?lat=${lat}&lng=${lng}`, { signal: ctrl.signal })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.available && d.minutes && typeof d.minutes === "object") setRoutes({ key: originKey, minutes: d.minutes });
-      })
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, [originKey]);
-
   const liveMinutes = routes && routes.key === originKey ? routes.minutes : null;
+
+  const estimateOf = useCallback(
+    (p: Place) => (origin ? travelMinutes(origin, p) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [originKey],
+  );
   const minutesOf = useCallback(
     (p: Place) => {
       if (!origin) return null;
@@ -193,8 +205,45 @@ export default function Finder() {
     [originKey, liveMinutes],
   );
 
-  const { shown, droppedFit, droppedExtra } = useMemo(() => rank(PLACES, query, reviews, minutesOf), [query, reviews, minutesOf]);
-  const openPlace = PLACES.find((p) => p.id === openId) ?? null;
+  // 어림값 순위로 물어볼 곳을 정해요 (길찾기 결과가 순위를 바꿔도 다시 묻지 않게)
+  const askIds = useMemo(() => {
+    if (!originKey) return [];
+    return rank(places, query, reviews, estimateOf)
+      .shown.slice(0, limit)
+      .map((x) => x.place)
+      .filter((p) => !liveMinutes || !(p.id in liveMinutes) )
+      .filter((p) => travelMinutes(origin, p) !== Infinity)
+      .slice(0, ROUTE_BATCH);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [places, query, reviews, estimateOf, limit, liveMinutes, originKey]);
+  const askKey = originKey && askIds.length ? `${originKey}|${askIds.map((p) => p.id).join(",")}` : "";
+
+  useEffect(() => {
+    if (!askKey) return;
+    const [lat, lng] = originKey.split(",");
+    const to = askIds.map((p) => `${p.ll[0]},${p.ll[1]}`).join(";");
+    const ids = askIds.map((p) => p.id);
+    const ctrl = new AbortController();
+    fetch(`/api/travel?lat=${lat}&lng=${lng}&to=${encodeURIComponent(to)}`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d?.available || !Array.isArray(d.minutes)) return;
+        setRoutes((prev) => {
+          const base = prev && prev.key === originKey ? prev.minutes : {};
+          const add: Record<string, number | null> = {};
+          ids.forEach((id, i) => (add[id] = typeof d.minutes[i] === "number" ? d.minutes[i] : null));
+          return { key: originKey, minutes: { ...base, ...add } };
+        });
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+    // askIds 는 askKey 로 비교해요
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askKey]);
+  const anyLive = !!liveMinutes && Object.values(liveMinutes).some((m) => typeof m === "number");
+
+  const { shown, droppedFit, droppedExtra } = useMemo(() => rank(places, query, reviews, minutesOf), [places, query, reviews, minutesOf]);
+  const openPlace = places.find((p) => p.id === openId) ?? null;
   const fromLabel = query.from === HERE ? "현재 위치" : query.from;
 
   function changeDraft(q: Query) {
@@ -204,6 +253,7 @@ export default function Finder() {
 
   function search() {
     setQuery(draft);
+    setLimit(PAGE_SIZE);
     saveQuery(draft);
     document.getElementById("results")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
@@ -337,13 +387,15 @@ export default function Finder() {
             )}
           </div>
           <span className="sample">
-            &quot;추정&quot; 표시는 아직 공식 출처로 확인하지 않은 정보예요.
-            {origin && (liveMinutes ? " 이동 시간은 카카오 길찾기 기준이에요." : " 이동 시간은 직선거리로 어림한 값이에요.")}
+            {fromDb
+              ? "장소 정보는 한국관광공사 공공데이터예요. 나이·날씨 점수는 장소 종류로 어림하고 리뷰가 쌓이면 바뀌어요."
+              : "\"추정\" 표시는 아직 공식 출처로 확인하지 않은 정보예요."}
+            {origin && (anyLive ? " 이동 시간은 카카오 길찾기 기준이에요." : " 이동 시간은 직선거리로 어림한 값이에요.")}
           </span>
         </div>
         <div className="grid">
           {shown.length ? (
-            shown.map((x, i) => {
+            shown.slice(0, limit).map((x, i) => {
               const rs = reviews.filter((r) => r.placeId === x.place.id);
               return (
                 <PlaceCard
@@ -361,6 +413,11 @@ export default function Finder() {
             <div className="empty">조건에 맞는 곳이 없어요. 지역을 &quot;전체&quot;로 바꾸거나 이동 시간, 입장료 같은 추가 조건을 줄여보세요.</div>
           )}
         </div>
+        {shown.length > limit && (
+          <button type="button" className="more" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+            {shown.length - limit}곳 더 보기
+          </button>
+        )}
       </main>
 
       <section className="how" id="how">
@@ -382,7 +439,8 @@ export default function Finder() {
       <footer className="wrap">
         playmango · 아이랑 어디 갈지 고민될 때 · <a href="/privacy">개인정보 처리방침</a>
         {live && " · 날씨: 기상청"}
-        {liveMinutes && " · 길찾기: 카카오모빌리티"}
+        {anyLive && " · 길찾기: 카카오모빌리티"}
+        {fromDb && " · 장소: 한국관광공사"}
       </footer>
 
       <PlaceDialog
@@ -390,7 +448,7 @@ export default function Finder() {
         query={query}
         reviews={reviews}
         minutes={openPlace ? minutesOf(openPlace) : null}
-        liveRoute={!!(openPlace && liveMinutes && typeof liveMinutes[openPlace.id] === "number")}
+        liveRoute={!!(openPlace && typeof liveMinutes?.[openPlace.id] === "number")}
         fromLabel={fromLabel}
         shared={shared}
         signedIn={!!userId}

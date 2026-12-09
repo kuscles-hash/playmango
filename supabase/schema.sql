@@ -170,6 +170,36 @@ grant insert, update, delete on table public.reviews to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 
 -------------------------------------------------------------------------------
+-- 장소: 한국관광공사 공공데이터에서 운영자가 불러와요
+-- data: 검색·점수에 쓰는 값 (목록에서 한꺼번에 받아요)
+-- info: 운영 시간·요금 원문 등 장소 창을 열 때만 받는 값
+-------------------------------------------------------------------------------
+create table if not exists public.places (
+  id text primary key check (char_length(id) between 1 and 40),
+  region text not null,
+  data jsonb not null,
+  info jsonb not null default '{}'::jsonb,
+  kto_type text,
+  kto_modified text,
+  has_bf boolean not null default false,
+  has_detail boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+create index if not exists places_region on public.places (region);
+create index if not exists places_detail on public.places (has_detail) where not has_detail;
+alter table public.places enable row level security;
+
+drop policy if exists "places are public" on public.places;
+create policy "places are public" on public.places for select using (true);
+
+drop policy if exists "admins write places" on public.places;
+create policy "admins write places" on public.places for all to authenticated
+using (public.is_admin()) with check (public.is_admin());
+
+grant select on table public.places to anon, authenticated;
+grant insert, update, delete on table public.places to authenticated;
+
+-------------------------------------------------------------------------------
 -- 운영자 등록 (처음 한 번)
 -- 1. 사이트에서 로그인을 한 번 해요.
 -- 2. Supabase 대시보드 → Authentication → Users 에서 내 계정의 User UID 를 복사해요.

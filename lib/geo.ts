@@ -17,14 +17,7 @@ export const ORIGINS: Record<string, [number, number]> = {
   제주: [33.5, 126.53],
 };
 
-/** 날씨를 볼 때 쓰는 지역 중심 좌표 */
-export const REGION_CENTER: Record<string, [number, number]> = {
-  서울: [37.5665, 126.978],
-  경기: [37.2636, 127.0286],
-  인천: [37.4563, 126.7052],
-  부산: [35.1796, 129.0756],
-  제주: [33.4996, 126.5312],
-};
+export { REGION_CENTER } from "./regions";
 
 export const HERE = "here";
 

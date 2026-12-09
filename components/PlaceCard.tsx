@@ -1,6 +1,7 @@
 import { Thumb } from "./Art";
 import { formatMinutes } from "@/lib/geo";
-import { AGE, AGE_GROUPS, FEE, IO } from "@/lib/labels";
+import { AGE, AGE_GROUPS, IO, feeLabel } from "@/lib/labels";
+import Photo from "./Photo";
 import type { Scored } from "@/lib/score";
 import type { AgeGroup } from "@/lib/types";
 
@@ -18,14 +19,14 @@ export default function PlaceCard({ item, top, age, reviewCount, verifiedCount, 
   return (
     <button className="card" onClick={onOpen}>
       <div className="thumb">
-        <Thumb kind={p.kind} />
+        {p.image ? <Photo src={p.image} kind={p.kind} /> : <Thumb kind={p.kind} />}
         <span className={`badge${top ? " top" : ""}`}>{top ? `최고 추천 · ${score}점` : `${score}점`}</span>
         <span className="io">{IO[p.io]}</span>
       </div>
       <div className="body">
         <h3>{p.name}</h3>
         <div className="meta">
-          {p.region} · {FEE[p.fee]}
+          {p.region} · {feeLabel(p.fee)}
           {minutes !== null && (
             <>
               {" · "}
@@ -34,7 +35,7 @@ export default function PlaceCard({ item, top, age, reviewCount, verifiedCount, 
           )}
           {` · 리뷰 ${reviewCount}개`}
           {verifiedCount > 0 && ` (인증 ${verifiedCount})`}
-          {!p.checked && <span className="est">추정</span>}
+          {p.origin === "kto" ? <span className="src">관광공사</span> : !p.checked && <span className="est">추정</span>}
         </div>
         <div className="why">
           {reasons.map((r) => (
