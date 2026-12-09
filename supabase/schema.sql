@@ -160,6 +160,16 @@ create policy "delete own proof" on storage.objects for delete to authenticated
 using (bucket_id = 'proofs' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -------------------------------------------------------------------------------
+-- 사이트(Data API)에서 표와 함수를 쓸 수 있게 허락해요.
+-- 새 Supabase 프로젝트는 이 허락이 자동으로 주어지지 않을 수 있어요.
+-- 누가 어떤 줄을 보고 고칠 수 있는지는 위의 RLS 규칙이 그대로 지켜요.
+-------------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select on table public.reviews to anon, authenticated;
+grant insert, update, delete on table public.reviews to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-------------------------------------------------------------------------------
 -- 운영자 등록 (처음 한 번)
 -- 1. 사이트에서 로그인을 한 번 해요.
 -- 2. Supabase 대시보드 → Authentication → Users 에서 내 계정의 User UID 를 복사해요.
