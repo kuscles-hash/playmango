@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "개인정보 처리방침 · playmango" };
 
-// 초안이에요. 실제 운영 전에 운영자 정보와 연락처를 채우고, 필요하면 전문가 검토를 받으세요.
-const OPERATOR = "playmango 운영자";
-const CONTACT = "운영자 연락처를 적어주세요";
+// 서비스가 커지거나 유료 기능을 붙이면 전문가 검토를 받으세요.
+const OPERATOR = "플레이망고 관리자";
+const CONTACT = "joon3467@daum.net";
 const EFFECTIVE = "2026년 12월 9일";
 
 export default function Privacy() {
@@ -18,7 +18,7 @@ export default function Privacy() {
 
       <h2>1. 모으는 정보</h2>
       <ul>
-        <li>로그인할 때: 로그인 서비스(카카오, 구글)가 알려주는 회원 식별 번호, 이메일 주소(제공에 동의한 경우)</li>
+        <li>카카오로 로그인할 때: 회원 식별 번호, 닉네임(필수), 프로필 사진과 카카오계정 이메일(동의한 경우에만)</li>
         <li>리뷰를 쓸 때: 방문 날짜, 그날 날씨, 아이의 만 나이, 이용 후기</li>
         <li>방문 인증을 할 때: 입장권이나 영수증 사진</li>
         <li>&quot;현재 위치&quot;를 고를 때: 위치(위도·경도). 날씨와 이동 시간을 계산하는 데만 쓰고 저장하지 않아요.</li>
@@ -38,11 +38,14 @@ export default function Privacy() {
 
       <h2>4. 맡기는 곳</h2>
       <ul>
-        <li>Supabase: 계정, 리뷰, 인증 사진 저장</li>
+        <li>Supabase: 로그인 처리, 계정·리뷰·인증 사진 저장</li>
+        <li>카카오: 카카오 로그인</li>
         <li>Vercel: 웹사이트 운영</li>
         <li>카카오모빌리티: 이동 시간 계산 (출발 좌표만 전달)</li>
         <li>기상청: 날씨 조회 (지역 좌표만 전달)</li>
       </ul>
+
+      <p>Supabase와 Vercel의 서버는 해외(미국 등)에 있을 수 있어요. 서비스를 운영하는 데 필요한 만큼만 맡기고, 위의 보관 기간이 끝나면 지워요.</p>
 
       <h2>5. 이용자의 권리</h2>
       <p>내 리뷰와 사진을 보거나 고치거나 지워달라고 언제든 요청할 수 있어요. 아래 연락처로 알려주세요.</p>
@@ -50,10 +53,11 @@ export default function Privacy() {
       <h2>6. 아이 정보</h2>
       <p>아이의 이름, 사진, 생년월일은 받지 않아요. 만 나이만 숫자로 받아요. 인증 사진에 아이 얼굴이나 카드번호가 나오지 않게 가려주세요.</p>
 
-      <h2>7. 문의</h2>
+      <h2>7. 개인정보 보호책임자와 문의</h2>
       <p>
-        {OPERATOR} · {CONTACT}
+        {OPERATOR} · <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
       </p>
+      <p className="note">개인정보 침해에 대한 상담은 개인정보침해신고센터(국번 없이 118)에도 할 수 있어요.</p>
     </main>
   );
 }
