@@ -191,7 +191,7 @@ dialog::backdrop { background: rgba(5, 20, 10, 0.55); }
 /* 운영자 화면 */
 .admin { padding-block: 12px 48px; display: grid; gap: 14px; }
 .admin h1 { font-size: 34px; }
-.admin .logo { text-decoration: none; }
+.logo { text-decoration: none; padding: 0; }
 .chip { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 8px 14px; min-height: 44px; font-weight: 700; }
 .chip.on { background: var(--gd); border-color: var(--gd); color: var(--bg); }
 .pq { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
