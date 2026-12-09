@@ -32,21 +32,39 @@ export async function GET(req: Request) {
   }).toString();
 
   try {
-    // 같은 격자·같은 시각은 10분 동안 다시 묻지 않아요
-    const res = await fetch(api, { next: { revalidate: 600 }, signal: AbortSignal.timeout(6000) });
-    const data = await res.json();
+    // 실패한 응답이 캐시에 남지 않게, 기상청에는 매번 물어봐요.
+    // 성공한 응답만 아래 Cache-Control 로 10분 동안 Vercel 이 기억해요.
+    const res = await fetch(api, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+    const text = await res.text();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let data: any = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // 키 오류 등은 JSON 이 아니라 XML 이나 글자로 올 때가 있어요
+    }
     const items: { category: string; obsrValue: string }[] = data?.response?.body?.items?.item ?? [];
     const pick = (c: string) => Number(items.find((i) => i.category === c)?.obsrValue);
     const temp = pick("T1H");
     const pty = pick("PTY");
     if (!Number.isFinite(temp)) {
-      return NextResponse.json({ available: false, reason: data?.response?.header?.resultMsg ?? "no-data" });
+      const msg =
+        data?.response?.header?.resultMsg ??
+        data?.resultMsg ??
+        data?.message ??
+        text.match(/<returnAuthMsg>([^<]*)</)?.[1] ??
+        text.match(/<resultMsg>([^<]*)</)?.[1] ??
+        text.replace(/\s+/g, " ").slice(0, 120);
+      // 원인을 알 수 있게 돌려주되, 키 값은 절대 담지 않아요
+      const reason = `http ${res.status}: ${String(msg).split(key).join("***")}`;
+      return NextResponse.json({ available: false, reason, base: `${baseDate} ${baseTime}`, grid: `${nx},${ny}` }, { headers: { "Cache-Control": "no-store" } });
     }
     return NextResponse.json(
       { available: true, temp, pty: Number.isFinite(pty) ? pty : 0, wx: toWxKey(temp, Number.isFinite(pty) ? pty : 0), observedAt: `${baseDate}${baseTime}` },
       { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=600" } },
     );
-  } catch {
-    return NextResponse.json({ available: false, reason: "upstream-error" });
+  } catch (e) {
+    const why = e instanceof Error ? e.name : "error";
+    return NextResponse.json({ available: false, reason: `upstream-error: ${why}` }, { headers: { "Cache-Control": "no-store" } });
   }
 }
