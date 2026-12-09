@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Logo } from "./Art";
 import { DAY, PLAY, WX, yearsLabel } from "@/lib/labels";
-import { PLACES } from "@/lib/places";
+import { placeNames } from "@/lib/placeStore";
+import AdminImport from "./AdminImport";
 import { LOGIN_PROVIDERS, PROVIDER_LABEL, supabase } from "@/lib/supabase";
 import type { ProofStatus } from "@/lib/types";
 
@@ -31,6 +32,7 @@ export default function AdminReview() {
   const [tab, setTab] = useState<Tab>("pending");
   const [rows, setRows] = useState<Row[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [names, setNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -58,6 +60,7 @@ export default function AdminReview() {
     if (error) return setError("목록을 불러오지 못했어요.");
     const list = (data ?? []) as Row[];
     setRows(list);
+    placeNames([...new Set(list.map((r) => r.place_id))]).then(setNames).catch(() => {});
     const paths = list.map((r) => r.proof_path).filter((p): p is string => !!p);
     if (paths.length) {
       const { data: signed } = await sb.storage.from("proofs").createSignedUrls(paths, 600);
@@ -114,7 +117,7 @@ export default function AdminReview() {
           <p className="note">{tab === "pending" ? "확인할 사진이 없어요." : "아직 없어요."}</p>
         ) : (
           rows.map((r) => {
-            const place = PLACES.find((p) => p.id === r.place_id);
+            const name = names[r.place_id] ?? r.place_id;
             const src = r.proof_path ? urls[r.proof_path] : undefined;
             return (
               <div className="pq" key={r.id}>
@@ -122,13 +125,13 @@ export default function AdminReview() {
                   <a href={src} target="_blank" rel="noopener noreferrer">
                     {/* 서명된 임시 주소라 next/image 최적화를 쓰지 않아요 */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt={`${place?.name ?? r.place_id} 인증 사진`} />
+                    <img src={src} alt={`${name} 인증 사진`} />
                   </a>
                 ) : (
                   <div className="noimg">사진 없음</div>
                 )}
                 <div>
-                  <b>{place?.name ?? r.place_id}</b>
+                  <b>{name}</b>
                   <div className="meta">
                     리뷰의 방문일 {r.visit_date} ({DAY[r.day]}, {WX[r.wx]}) · {yearsLabel(r.years)} 아이 · {PLAY[r.play]}
                   </div>
@@ -158,9 +161,11 @@ export default function AdminReview() {
           playmango
         </a>
       </nav>
-      <h1>방문 인증 검토</h1>
+      <h1>운영자 화면</h1>
+      <h2>방문 인증 검토</h2>
       <p className="note">운영자만 볼 수 있어요. 사진 주소는 10분 동안만 열려요.</p>
       {content}
+      {admin && <AdminImport />}
     </main>
   );
 }

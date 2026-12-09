@@ -28,9 +28,11 @@ export function scorePlace(place: Place, q: Query, reviews: Review[], minutesOf:
   const w = place.weather[WX_KEYS.indexOf(q.wx)];
   const a = place.age[q.age];
   const crowd = place.crowd[q.day === "we" ? 1 : 0];
-  const strollerOk = q.age !== 0 || place.fac.stroller;
+  // 0~2살이면 유모차가 중요해요. 모르면(공공데이터에 없으면) 반만 줘요.
+  const strollerOk = q.age !== 0 || place.fac.stroller !== false;
+  const strollerPts = q.age !== 0 || place.fac.stroller === true ? 10 : place.fac.stroller === null ? 5 : 0;
 
-  let score = (w / 3) * 40 + (a / 3) * 40 + ((3 - crowd) / 2) * 10 + (strollerOk ? 10 : 0);
+  let score = (w / 3) * 40 + (a / 3) * 40 + ((3 - crowd) / 2) * 10 + strollerPts;
 
   const minutes = minutesOf(place);
   if (minutes !== null && minutes !== Infinity) score -= Math.max(0, Math.round((minutes - 30) / 15));
@@ -54,9 +56,9 @@ export function scorePlace(place: Place, q: Query, reviews: Review[], minutesOf:
 
   const passes =
     (q.dist === "all" || !q.from || (minutes !== null && minutes <= Number(q.dist))) &&
-    (q.fee === "all" || place.fee <= Number(q.fee)) &&
+    (q.fee === "all" || (place.fee !== null && place.fee <= Number(q.fee))) &&
     (q.act === "all" || place.act.includes(q.act)) &&
-    q.fac.every((k) => place.fac[k]);
+    q.fac.every((k) => place.fac[k] === true);
 
   return { place, score: Math.max(0, Math.round(score)), reasons, minutes, fits: a > 0 && w > 0, passes };
 }

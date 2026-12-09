@@ -11,6 +11,14 @@ export type FeeLevel = 0 | 1 | 2;
 /** 0~3점. 0 = 맞지 않음, 3 = 아주 잘 맞음 */
 export type Fit = 0 | 1 | 2 | 3;
 
+/** 모르는 정보는 null 이에요 (공공데이터에 없는 경우) */
+export interface Facilities {
+  stroller: boolean | null;
+  nursing: boolean | null;
+  parking: boolean | null;
+  food: boolean | null;
+}
+
 export interface Place {
   id: string;
   name: string;
@@ -19,7 +27,8 @@ export interface Place {
   io: "in" | "out" | "mix";
   /** 위도, 경도 (이동 시간 어림용) */
   ll: [number, number];
-  fee: FeeLevel;
+  /** 모르면 null */
+  fee: FeeLevel | null;
   act: Activity[];
   /** 날씨별 점수: 화창, 추움, 더움, 비, 눈 순서 */
   weather: [Fit, Fit, Fit, Fit, Fit];
@@ -27,11 +36,29 @@ export interface Place {
   age: [Fit, Fit, Fit];
   /** 혼잡도 (1 한적 ~ 3 붐빔): 평일, 주말 */
   crowd: [1 | 2 | 3, 1 | 2 | 3];
-  fac: { stroller: boolean; nursing: boolean; parking: boolean; food: boolean };
+  fac: Facilities;
   tip: string;
   /** 공식 출처로 확인했는지. false면 화면에 "추정"으로 표시 */
   checked: boolean;
   source?: { url: string; checkedOn: string };
+  /** 한국관광공사 공공데이터에서 가져온 장소면 "kto" */
+  origin?: "kto";
+  /** 대표 사진 주소 (관광공사) */
+  image?: string;
+}
+
+/** 장소 창을 열 때만 보여주는 자세한 정보 (관광공사 원문) */
+export interface PlaceInfo {
+  addr?: string;
+  tel?: string;
+  hours?: string;
+  closed?: string;
+  feeText?: string;
+  parkingText?: string;
+  ageText?: string;
+  strollerText?: string;
+  nursingText?: string;
+  updated?: string;
 }
 
 export interface Query {

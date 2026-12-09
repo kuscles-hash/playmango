@@ -20,6 +20,7 @@ export const yearsLabel = (years: number) => (years === 0 ? "돌 전" : `${years
 
 export const IO = { in: "실내", out: "야외", mix: "실내+야외" } as const;
 export const FEE: Record<FeeLevel, string> = { 0: "무료", 1: "1만 원 이하", 2: "1만 원 넘음" };
+export const feeLabel = (f: FeeLevel | null) => (f === null ? "요금 확인 필요" : FEE[f]);
 export const ACT: Record<Activity, string> = { run: "뛰어놀기", see: "구경하기", make: "체험·만들기" };
 export const FAC: Record<FacKey, string> = { parking: "주차", stroller: "유모차 이동", nursing: "수유실·기저귀대" };
 export const CROWD = ["", "한적", "보통", "붐빔"] as const;

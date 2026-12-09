@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { HERE, ORIGINS } from "@/lib/geo";
 import { ACT, AGE, AGE_GROUPS, DAY, DIST_OPTIONS, FAC, FEE_OPTIONS, WX, WX_KEYS } from "@/lib/labels";
-import { REGIONS } from "@/lib/places";
+import { REGIONS } from "@/lib/regions";
 import type { FacKey, Query } from "@/lib/types";
 
 interface Props {
