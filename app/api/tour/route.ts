@@ -53,9 +53,12 @@ async function call(base: string, op: string, params: Record<string, string>, ke
     // 키 오류는 XML 로 올 때가 있어요
   }
   const header = data?.response?.header;
-  const code = header?.resultCode ?? data?.resultCode;
+  // 키 오류는 { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg, returnAuthMsg } } } 모양으로 와요
+  const gw = data?.OpenAPI_ServiceResponse?.cmmMsgHeader;
+  const code = header?.resultCode ?? data?.resultCode ?? (gw ? gw.returnReasonCode ?? "gw" : undefined);
   if (!data || (code && code !== "0000" && code !== "00")) {
     const msg =
+      (gw ? `${gw.errMsg ?? ""} ${gw.returnAuthMsg ?? ""}`.trim() : undefined) ??
       header?.resultMsg ??
       data?.resultMsg ??
       text.match(/<returnAuthMsg>([^<]*)</)?.[1] ??
