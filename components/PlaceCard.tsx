@@ -9,10 +9,11 @@ interface Props {
   top: boolean;
   age: AgeGroup;
   reviewCount: number;
+  verifiedCount: number;
   onOpen: () => void;
 }
 
-export default function PlaceCard({ item, top, age, reviewCount, onOpen }: Props) {
+export default function PlaceCard({ item, top, age, reviewCount, verifiedCount, onOpen }: Props) {
   const { place: p, score, reasons, minutes } = item;
   return (
     <button className="card" onClick={onOpen}>
@@ -32,6 +33,7 @@ export default function PlaceCard({ item, top, age, reviewCount, onOpen }: Props
             </>
           )}
           {` · 리뷰 ${reviewCount}개`}
+          {verifiedCount > 0 && ` (인증 ${verifiedCount})`}
           {!p.checked && <span className="est">추정</span>}
         </div>
         <div className="why">

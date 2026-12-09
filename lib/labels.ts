@@ -38,3 +38,10 @@ export const FEE_OPTIONS = [
   ["0", "무료"],
   ["1", "1만 원 이하"],
 ] as const;
+
+/** 받침에 맞춰 은/는 을 붙여요 (예: 서울은, 현재 위치는) */
+export function topic(word: string): string {
+  const c = word.charCodeAt(word.length - 1);
+  const hasFinal = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+  return word + (hasFinal ? "은" : "는");
+}

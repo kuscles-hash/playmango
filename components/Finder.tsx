@@ -1,20 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Logo, PinIcon, Scene, WxIcon } from "./Art";
 import PlaceCard from "./PlaceCard";
 import PlaceDialog from "./PlaceDialog";
 import SearchBar from "./SearchBar";
-import { ORIGINS } from "@/lib/geo";
-import { ACT, AGE, DAY, DIST_OPTIONS, FAC, FEE_OPTIONS, WX } from "@/lib/labels";
+import { HERE, ORIGINS, REGION_CENTER, originPoint, travelMinutes } from "@/lib/geo";
+import { ACT, AGE, DAY, DIST_OPTIONS, FAC, FEE_OPTIONS, WX, topic } from "@/lib/labels";
 import { PLACES, REGIONS } from "@/lib/places";
+import { isShared, listReviews, saveReview } from "@/lib/reviews";
 import { rank } from "@/lib/score";
-import { loadMyReviews, loadQuery, saveMyReviews, saveQuery } from "@/lib/storage";
-import type { Query, Review } from "@/lib/types";
+import { loadQuery, saveQuery } from "@/lib/storage";
+import { LOGIN_PROVIDERS, PROVIDER_LABEL, supabase, type LoginProvider } from "@/lib/supabase";
+import type { Place, Query, Review, ReviewInput, WxKey } from "@/lib/types";
 
 const BASE: Query = { day: "we", wx: "sun", age: 1, region: "all", from: "", dist: "all", fee: "all", act: "all", fac: [] };
 
-/** 오늘 요일과 달로 평일/주말, 날씨 기본값을 정해요 */
+/** 오늘 요일과 달로 평일/주말, 날씨 기본값을 정해요 (실시간 날씨가 오면 바뀌어요) */
 function todayDefaults(): Query {
   const now = new Date();
   const m = now.getMonth() + 1;
@@ -33,7 +35,7 @@ function sanitize(saved: Partial<Query> | null, base: Query): Query {
   if (saved.wx && saved.wx in WX) q.wx = saved.wx;
   if (saved.age === 0 || saved.age === 1 || saved.age === 2) q.age = saved.age;
   if (saved.region && (saved.region === "all" || REGIONS.includes(saved.region))) q.region = saved.region;
-  if (saved.from && saved.from in ORIGINS) q.from = saved.from;
+  if (saved.from && (saved.from in ORIGINS || saved.from === HERE)) q.from = saved.from;
   if (q.from && DIST_OPTIONS.some(([v]) => v === saved.dist)) q.dist = saved.dist!;
   if (FEE_OPTIONS.some(([v]) => v === saved.fee)) q.fee = saved.fee!;
   if (saved.act === "all" || (saved.act && saved.act in ACT)) q.act = saved.act;
@@ -41,26 +43,164 @@ function sanitize(saved: Partial<Query> | null, base: Query): Query {
   return q;
 }
 
+interface LiveWeather {
+  temp: number;
+  wx: WxKey;
+  where: string;
+}
+
+const pointKey = (p: [number, number] | null) => (p ? `${p[0].toFixed(2)},${p[1].toFixed(2)}` : "");
+
 export default function Finder() {
   const [draft, setDraft] = useState<Query>(BASE);
   const [query, setQuery] = useState<Query>(BASE);
   const [today, setToday] = useState("");
-  const [mine, setMine] = useState<Record<string, Review>>({});
   const [openId, setOpenId] = useState<string | null>(null);
 
-  // 브라우저에서만 알 수 있는 값(오늘 날짜, 저장된 조건, 내 리뷰)은 화면이 뜬 뒤에 불러와요
+  // 로그인과 리뷰
+  const shared = isShared();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [notice, setNotice] = useState("");
+  const loginRef = useRef<HTMLDetailsElement>(null);
+
+  // 현재 위치, 실시간 날씨, 길찾기 시간
+  const [here, setHere] = useState<[number, number] | null>(null);
+  const [live, setLive] = useState<LiveWeather | null>(null);
+  const wxTouched = useRef(false);
+  const [routes, setRoutes] = useState<{ key: string; minutes: Record<string, number> } | null>(null);
+
+  // 브라우저에서만 알 수 있는 값은 화면이 뜬 뒤에 불러와요
   useEffect(() => {
     const q = sanitize(loadQuery(), todayDefaults());
     setDraft(q);
     setQuery(q);
-    setMine(loadMyReviews());
     const d = new Date();
     setToday(`${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`);
   }, []);
 
-  const reviews = useMemo(() => Object.values(mine), [mine]);
-  const { shown, droppedFit, droppedExtra } = useMemo(() => rank(PLACES, query, reviews), [query, reviews]);
+  // 로그인 목록은 바깥을 누르거나 Esc 를 누르면 닫혀요
+  useEffect(() => {
+    const close = (e: Event) => {
+      const el = loginRef.current;
+      if (!el?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !el.contains(e.target as Node)) el.open = false;
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
+  // 로그인 상태
+  useEffect(() => {
+    const sb = supabase();
+    if (!sb) return;
+    sb.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
+    const { data } = sb.auth.onAuthStateChange((_e, session) => setUserId(session?.user.id ?? null));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const sb = supabase();
+    if (!sb || !userId) return setIsAdmin(false);
+    sb.rpc("is_admin").then(({ data }) => setIsAdmin(data === true));
+  }, [userId]);
+
+  const refreshReviews = useCallback(async () => {
+    try {
+      setReviews(await listReviews(userId));
+    } catch {
+      setNotice("리뷰를 불러오지 못했어요. 잠시 뒤 새로고침해주세요.");
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    refreshReviews();
+  }, [refreshReviews]);
+
+  // 출발 위치로 "현재 위치"를 고르면 위치 권한을 물어봐요
+  useEffect(() => {
+    if (draft.from !== HERE || here) return;
+    if (!("geolocation" in navigator)) {
+      setNotice("이 브라우저는 현재 위치를 알려주지 않아요. 출발 위치를 직접 골라주세요.");
+      setDraft((q) => ({ ...q, from: "", dist: "all" }));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setHere([pos.coords.latitude, pos.coords.longitude]),
+      () => {
+        setNotice("현재 위치를 알 수 없어요. 위치 권한을 허용하거나 출발 위치를 직접 골라주세요.");
+        setDraft((q) => ({ ...q, from: "", dist: "all" }));
+        setQuery((q) => (q.from === HERE ? { ...q, from: "", dist: "all" } : q));
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60_000 },
+    );
+  }, [draft.from, here]);
+
+  // 실시간 날씨: 현재 위치가 있으면 그곳, 아니면 고른 지역(전체면 서울)
+  const weatherPoint: [number, number] = (draft.from === HERE && here) || REGION_CENTER[draft.region] || REGION_CENTER["서울"];
+  const weatherWhere = draft.from === HERE && here ? "현재 위치" : draft.region in REGION_CENTER ? draft.region : "서울";
+  const weatherKey = pointKey(weatherPoint);
+  useEffect(() => {
+    const [lat, lng] = weatherKey.split(",");
+    const ctrl = new AbortController();
+    fetch(`/api/weather?lat=${lat}&lng=${lng}`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d?.available || !(d.wx in WX)) return setLive(null);
+        setLive({ temp: Number(d.temp), wx: d.wx, where: weatherWhere });
+        // 사용자가 날씨를 직접 바꾸기 전이면 실제 날씨로 맞춰요
+        if (!wxTouched.current) {
+          setDraft((q) => ({ ...q, wx: d.wx }));
+          setQuery((q) => ({ ...q, wx: d.wx }));
+        }
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+    // weatherWhere 는 weatherKey 와 함께 바뀌어요
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weatherKey]);
+
+  // 길찾기 시간: 검색한 출발 위치 기준
+  const origin = originPoint(query.from, here);
+  const originKey = pointKey(origin);
+  useEffect(() => {
+    if (!originKey) return;
+    const [lat, lng] = originKey.split(",");
+    const ctrl = new AbortController();
+    fetch(`/api/travel?lat=${lat}&lng=${lng}`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.available && d.minutes && typeof d.minutes === "object") setRoutes({ key: originKey, minutes: d.minutes });
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [originKey]);
+
+  const liveMinutes = routes && routes.key === originKey ? routes.minutes : null;
+  const minutesOf = useCallback(
+    (p: Place) => {
+      if (!origin) return null;
+      const m = liveMinutes?.[p.id];
+      return typeof m === "number" ? m : travelMinutes(origin, p);
+    },
+    // origin 은 originKey 로 비교해요
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [originKey, liveMinutes],
+  );
+
+  const { shown, droppedFit, droppedExtra } = useMemo(() => rank(PLACES, query, reviews, minutesOf), [query, reviews, minutesOf]);
   const openPlace = PLACES.find((p) => p.id === openId) ?? null;
+  const fromLabel = query.from === HERE ? "현재 위치" : query.from;
+
+  function changeDraft(q: Query) {
+    if (q.wx !== draft.wx) wxTouched.current = true;
+    setDraft(q);
+  }
 
   function search() {
     setQuery(draft);
@@ -75,10 +215,21 @@ export default function Finder() {
     saveQuery(q);
   }
 
-  function saveReview(r: Review) {
-    const next = { ...mine, [r.placeId]: r };
-    setMine(next);
-    saveMyReviews(next);
+  async function login(provider: LoginProvider) {
+    const sb = supabase();
+    if (!sb) return;
+    if (loginRef.current) loginRef.current.open = false;
+    const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin + window.location.pathname } });
+    if (error) setNotice("로그인을 시작하지 못했어요. 잠시 뒤 다시 시도해주세요.");
+  }
+
+  async function logout() {
+    await supabase()?.auth.signOut();
+  }
+
+  async function onSave(input: ReviewInput, photo: File | null) {
+    await saveReview(input, userId, photo);
+    await refreshReviews();
   }
 
   function focusField(id: string) {
@@ -94,12 +245,14 @@ export default function Finder() {
   }
 
   const extras = [
-    query.from && `${query.from} 출발`,
+    query.from && `${fromLabel} 출발`,
     query.from && query.dist !== "all" && DIST_OPTIONS.find(([v]) => v === query.dist)?.[1],
     query.fee !== "all" && `입장료 ${FEE_OPTIONS.find(([v]) => v === query.fee)?.[1]}`,
     query.act !== "all" && ACT[query.act],
     ...query.fac.map((k) => FAC[k]),
   ].filter(Boolean);
+
+  const showLive = live && live.wx === draft.wx;
 
   return (
     <>
@@ -112,28 +265,58 @@ export default function Finder() {
           <span className="sp" />
           <a href="#results">추천 장소</a>
           <a href="#how">리뷰 원칙</a>
+          {isAdmin && <a href="/admin" className="adm">인증 검토</a>}
+          {shared &&
+            (userId ? (
+              <button type="button" className="auth" onClick={logout}>로그아웃</button>
+            ) : LOGIN_PROVIDERS.length === 1 ? (
+              <button type="button" className="auth" onClick={() => login(LOGIN_PROVIDERS[0])}>로그인</button>
+            ) : (
+              <details className="authmenu" ref={loginRef}>
+                <summary className="auth">로그인</summary>
+                <div className="pop">
+                  {LOGIN_PROVIDERS.map((p) => (
+                    <button key={p} type="button" className={`prov ${p}`} onClick={() => login(p)}>{PROVIDER_LABEL[p]}</button>
+                  ))}
+                </div>
+              </details>
+            ))}
           <div className="now" aria-label="오늘 정보">
             <span className="d">{today || " "}</span>
             <button type="button" onClick={() => focusField("qReg")} title="지역 바꾸기">
               <PinIcon />
-              {draft.region === "all" ? "전국" : draft.region}
+              {draft.from === HERE && here ? "현재 위치" : draft.region === "all" ? "전국" : draft.region}
             </button>
-            <button type="button" onClick={() => focusField("qWx")} title="날씨 바꾸기">
+            <button
+              type="button"
+              onClick={() => focusField("qWx")}
+              title={showLive ? `기상청 실시간 관측 (${live.where})` : "날씨 바꾸기"}
+            >
               <WxIcon wx={draft.wx} />
-              {WX[draft.wx]}
+              {showLive ? `${Math.round(live.temp)}°C ${WX[draft.wx]}` : WX[draft.wx]}
             </button>
           </div>
         </nav>
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+            <button type="button" onClick={() => setNotice("")} aria-label="알림 닫기">×</button>
+          </p>
+        )}
       </header>
 
       <section className="hero" aria-label="장소 찾기">
         <Scene wx={draft.wx} />
         <div className="wrap">
           <h1>이번 주말, 우리 아이 나이에 딱 맞는 곳</h1>
-          <p>날씨와 나이, 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요.</p>
+          <p>
+            {showLive
+              ? `지금 ${topic(live.where)} ${Math.round(live.temp)}°C, ${WX[draft.wx]}이에요. 나이와 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요.`
+              : "날씨와 나이, 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요."}
+          </p>
         </div>
         <div className="wrap">
-          <SearchBar draft={draft} onChange={setDraft} onSearch={search} />
+          <SearchBar draft={draft} onChange={changeDraft} onSearch={search} />
         </div>
       </section>
 
@@ -153,20 +336,27 @@ export default function Finder() {
               <button type="button" className="reset" onClick={resetExtra}>추가 조건 초기화</button>
             )}
           </div>
-          <span className="sample">"추정" 표시는 아직 공식 출처로 확인하지 않은 정보예요. 이동 시간은 직선거리로 어림한 값이에요.</span>
+          <span className="sample">
+            &quot;추정&quot; 표시는 아직 공식 출처로 확인하지 않은 정보예요.
+            {origin && (liveMinutes ? " 이동 시간은 카카오 길찾기 기준이에요." : " 이동 시간은 직선거리로 어림한 값이에요.")}
+          </span>
         </div>
         <div className="grid">
           {shown.length ? (
-            shown.map((x, i) => (
-              <PlaceCard
-                key={x.place.id}
-                item={x}
-                top={i === 0}
-                age={query.age}
-                reviewCount={reviews.filter((r) => r.placeId === x.place.id).length}
-                onOpen={() => setOpenId(x.place.id)}
-              />
-            ))
+            shown.map((x, i) => {
+              const rs = reviews.filter((r) => r.placeId === x.place.id);
+              return (
+                <PlaceCard
+                  key={x.place.id}
+                  item={x}
+                  top={i === 0}
+                  age={query.age}
+                  reviewCount={rs.length}
+                  verifiedCount={rs.filter((r) => r.proofStatus === "ok").length}
+                  onOpen={() => setOpenId(x.place.id)}
+                />
+              );
+            })
           ) : (
             <div className="empty">조건에 맞는 곳이 없어요. 지역을 &quot;전체&quot;로 바꾸거나 이동 시간, 입장료 같은 추가 조건을 줄여보세요.</div>
           )}
@@ -185,18 +375,27 @@ export default function Finder() {
           </div>
           <div>
             <h3>사진으로 방문 인증</h3>
-            <p>입장권이나 영수증 사진을 올리면 운영자가 확인한 뒤 &quot;방문 인증&quot; 표시가 붙어요. 로그인 기능과 함께 열릴 예정이에요.</p>
+            <p>입장권이나 영수증 사진을 올리면 운영자가 확인한 뒤 &quot;방문 인증&quot; 표시가 붙어요. 사진은 운영자만 보고, 리뷰는 한 사람이 장소마다 하나만 쓸 수 있어요.</p>
           </div>
         </div>
       </section>
-      <footer className="wrap">playmango · 아이랑 어디 갈지 고민될 때</footer>
+      <footer className="wrap">
+        playmango · 아이랑 어디 갈지 고민될 때 · <a href="/privacy">개인정보 처리방침</a>
+        {live && " · 날씨: 기상청"}
+        {liveMinutes && " · 길찾기: 카카오모빌리티"}
+      </footer>
 
       <PlaceDialog
         place={openPlace}
         query={query}
         reviews={reviews}
-        mine={openId ? mine[openId] : undefined}
-        onSave={saveReview}
+        minutes={openPlace ? minutesOf(openPlace) : null}
+        liveRoute={!!(openPlace && liveMinutes && typeof liveMinutes[openPlace.id] === "number")}
+        fromLabel={fromLabel}
+        shared={shared}
+        signedIn={!!userId}
+        onLogin={() => (LOGIN_PROVIDERS.length === 1 ? login(LOGIN_PROVIDERS[0]) : (setOpenId(null), loginRef.current && (loginRef.current.open = true), window.scrollTo({ top: 0 })))}
+        onSave={onSave}
         onClose={() => setOpenId(null)}
       />
     </>
