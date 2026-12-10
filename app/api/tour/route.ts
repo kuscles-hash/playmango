@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dataKey, keyShape } from "@/lib/dataKey";
 import { REGION_LIST } from "@/lib/regions";
 import { CONTENT_TYPES, applyDetail, infoFromList, placeFromList, type TourListItem } from "@/lib/tour";
 import type { Place, PlaceInfo } from "@/lib/types";
@@ -64,7 +65,7 @@ async function call(base: string, op: string, params: Record<string, string>, ke
       text.match(/<returnAuthMsg>([^<]*)</)?.[1] ??
       text.match(/<resultMsg>([^<]*)</)?.[1] ??
       text.replace(/\s+/g, " ").slice(0, 120);
-    throw new TourError(`${op}: ${String(msg).split(key).join("***")}`);
+    throw new TourError(`${op}: ${String(msg).split(key).join("***")} (키: ${keyShape(key, ["TOUR_API_KEY", "KMA_SERVICE_KEY"])})`);
   }
   const body = data.response?.body ?? {};
   const raw = body.items?.item ?? [];
@@ -102,7 +103,7 @@ async function listRegion(base: string, regnCd: string, extra: Record<string, st
 }
 
 export async function GET(req: Request) {
-  const key = process.env.TOUR_API_KEY || process.env.KMA_SERVICE_KEY;
+  const key = dataKey("TOUR_API_KEY", "KMA_SERVICE_KEY");
   if (!key) return NextResponse.json({ error: "공공데이터 키가 없어요 (TOUR_API_KEY 또는 KMA_SERVICE_KEY)" }, { status: 503 });
   if (!(await isAdmin(req))) return NextResponse.json({ error: "운영자만 쓸 수 있어요" }, { status: 403 });
 
@@ -157,7 +158,7 @@ interface DetailIn {
 }
 
 export async function POST(req: Request) {
-  const key = process.env.TOUR_API_KEY || process.env.KMA_SERVICE_KEY;
+  const key = dataKey("TOUR_API_KEY", "KMA_SERVICE_KEY");
   if (!key) return NextResponse.json({ error: "공공데이터 키가 없어요" }, { status: 503 });
   if (!(await isAdmin(req))) return NextResponse.json({ error: "운영자만 쓸 수 있어요" }, { status: 403 });
 
