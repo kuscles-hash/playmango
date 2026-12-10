@@ -66,6 +66,7 @@ nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 10p
 .head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; padding-top: 28px; }
 .head h2 { font-size: 32px; }
 .head p { margin: 4px 0 0; color: var(--mute); }
+.head p.hint { color: var(--ink, inherit); background: #fff7e0; border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
 .sample { font-size: 13px; color: var(--mute); max-width: 34em; }
 .reset { border: 0; background: transparent; color: var(--mute); font-weight: 700; min-height: 44px; padding: 0; text-decoration: underline; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; padding-block: 20px 48px; }

@@ -33,7 +33,7 @@ const KIND_RULES: [Kind, RegExp][] = [
   ["cave", /동굴/],
   ["beach", /해수욕장|해변/],
   ["museum", /어린이박물관|어린이과학관|과학관|박물관|천문대|천문과학|미술관|전시관|체험관|교육관|홍보관|어린이도서관|키즈뮤지엄|어린이회관|어린이미술관/],
-  ["theme", /테마파크|놀이공원|워터파크|키즈파크|키즈카페|눈썰매|썰매장|어드벤처|레고랜드|에버랜드|롯데월드|서울랜드|이월드|경주월드|키즈랜드|플레이그라운드/],
+  ["theme", /테마파크|놀이공원|워터파크|키즈파크|키즈카페|눈썰매|썰매장|어드벤처|레고랜드|에버랜드|롯데월드|서울랜드|이월드|경주월드|키즈랜드|플레이그라운드|실내놀이|트램폴린|점핑|볼풀/],
   ["farm", /동물원|농장|목장|체험마을|팜랜드|양떼|동물농장|곤충|나비/],
   ["park", /어린이대공원|어린이공원|생태공원|공원|수목원|식물원|자연휴양림|휴양림|숲체험|유아숲|놀이터|정원/],
 ];
@@ -140,7 +140,7 @@ export function placeFromList(it: TourListItem): Place | null {
   if (!region) return null;
   const d = DEFAULTS[kind];
   const kidsName = /어린이|키즈|유아|아기/.test(it.title);
-  return {
+  return refine({
     id: `kto-${it.contentid}`,
     name: clean(it.title),
     region,
@@ -157,7 +157,30 @@ export function placeFromList(it: TourListItem): Place | null {
     checked: false,
     origin: "kto",
     image: https(it.firstimage) || undefined,
-  };
+  });
+}
+
+/** 실내에서 뛰어놀 수 있는 곳 (키즈카페, 실내놀이터 …) */
+const INDOOR_PLAY = /실내놀이|키즈카페|키즈파크|키즈랜드|트램폴린|점핑|볼풀|플레이그라운드|실내|돔/;
+/** 몸으로 노는 공간이 있는 어린이 시설 */
+const KIDS_ACTIVE = /어린이박물관|어린이회관|키즈뮤지엄|어린이과학관|어린이체험|유아체험|숲체험|유아숲/;
+
+/**
+ * 이름을 보고 기본값을 다듬어요. 이미 저장된 장소에도 불러올 때 다시 적용해요.
+ * - 실내 놀이 시설은 비·눈 오는 날에도 갈 수 있는 실내로 봐요.
+ * - 어린이박물관처럼 몸으로 노는 공간이 있는 곳은 '뛰어놀기'에도 넣어요.
+ */
+export function refine(p: Place): Place {
+  if (p.origin !== "kto") return p;
+  const t = p.name.replace(/\s+/g, "");
+  let out = p;
+  if (p.kind === "theme" && INDOOR_PLAY.test(t)) {
+    out = { ...out, io: "in", weather: [2, 3, 3, 3, 3], tip: "실내라 날씨 걱정 없이 뛰어놀 수 있어요." };
+  }
+  if (KIDS_ACTIVE.test(t) && !out.act.includes("run")) {
+    out = { ...out, act: [...out.act, "run"] };
+  }
+  return out;
 }
 
 export function infoFromList(it: TourListItem): PlaceInfo {

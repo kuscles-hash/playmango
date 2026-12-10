@@ -1,5 +1,6 @@
 import { PLACES } from "./places";
 import { supabase } from "./supabase";
+import { refine } from "./tour";
 import type { Place, PlaceInfo } from "./types";
 
 /**
@@ -16,7 +17,7 @@ export async function loadPlaces(): Promise<{ places: Place[]; fromDb: boolean }
   for (let from = 0; from < 50_000; from += PAGE) {
     const { data, error } = await sb.from("places").select("data").order("id").range(from, from + PAGE - 1);
     if (error) throw error;
-    for (const row of data ?? []) out.push(row.data as Place);
+    for (const row of data ?? []) out.push(refine(row.data as Place));
     if (!data || data.length < PAGE) break;
   }
   return out.length ? { places: out, fromDb: true } : { places: PLACES, fromDb: false };
