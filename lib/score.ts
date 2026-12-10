@@ -1,4 +1,4 @@
-import { AGE, DAY, WX, WX_KEYS, ageGroupOf } from "./labels";
+import { AGE, DAY, FAC, WX, WX_KEYS, ageGroupOf } from "./labels";
 import type { Place, Query, Review } from "./types";
 
 export interface Reason {
@@ -54,11 +54,18 @@ export function scorePlace(place: Place, q: Query, reviews: Review[], minutesOf:
   if (!strollerOk) reasons.push({ text: "유모차 어려움", warn: true });
   if (same.length) reasons.push({ text: `같은 나이 리뷰 ${same.length}개` });
 
+  // 공공데이터에 아직 없는 정보(입장료·편의시설)는 빼지 않고, 확인된 곳보다 아래로 보내요.
+  const unknownFac = q.fac.filter((k) => place.fac[k] === null);
+  const unknownFee = q.fee !== "all" && place.fee === null;
+  for (const k of unknownFac) reasons.push({ text: `${FAC[k]} 정보 없음`, warn: true });
+  if (unknownFee) reasons.push({ text: "입장료 정보 없음", warn: true });
+  score -= (unknownFac.length + (unknownFee ? 1 : 0)) * 15;
+
   const passes =
     (q.dist === "all" || !q.from || (minutes !== null && minutes <= Number(q.dist))) &&
-    (q.fee === "all" || (place.fee !== null && place.fee <= Number(q.fee))) &&
+    (q.fee === "all" || place.fee === null || place.fee <= Number(q.fee)) &&
     (q.act === "all" || place.act.includes(q.act)) &&
-    q.fac.every((k) => place.fac[k] === true);
+    q.fac.every((k) => place.fac[k] !== false);
 
   return { place, score: Math.max(0, Math.round(score)), reasons, minutes, fits: a > 0 && w > 0, passes };
 }
