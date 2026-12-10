@@ -170,7 +170,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "잘못된 요청이에요" }, { status: 400 });
   }
 
-  const out: { id: string; place: Place; info: PlaceInfo }[] = [];
+  const out: { id: string; place: Place; info: PlaceInfo; partial?: boolean }[] = [];
   const errors: string[] = [];
   let calls = 0;
   for (const it of items) {
@@ -180,16 +180,18 @@ export async function POST(req: Request) {
       calls++;
       const intro = (await call(KOR, "detailIntro2", { contentId, contentTypeId: it.type }, key)).items[0] ?? null;
       let bf: Record<string, unknown> | null = null;
+      let partial = false;
       if (it.bf) {
         calls++;
         try {
-          bf = (await call(WITH, "detailWithTour2", { contentId, contentTypeId: it.type }, key)).items[0] ?? null;
+          bf = (await call(WITH, "detailWithTour2", { contentId }, key)).items[0] ?? null;
         } catch (e) {
           errors.push(e instanceof Error ? e.message : "bf");
+          partial = true;
         }
       }
       const done = applyDetail(it.place, it.info ?? {}, intro, bf);
-      out.push({ id: it.place.id, ...done });
+      out.push({ id: it.place.id, ...done, partial });
     } catch (e) {
       errors.push(e instanceof Error ? e.message : "detail");
       // 하루 한도를 넘었으면 더 부르지 않아요

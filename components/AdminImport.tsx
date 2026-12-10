@@ -132,11 +132,12 @@ export default function AdminImport() {
         const d = await res.json().catch(() => null);
         if (!res.ok || !d) throw new Error(d?.error ?? `HTTP ${res.status}`);
         calls += d.calls ?? 0;
-        const rows = (d.done as { id: string; place: Place; info: PlaceInfo }[]).map((x) => ({
+        const rows = (d.done as { id: string; place: Place; info: PlaceInfo; partial?: boolean }[]).map((x) => ({
           id: x.id,
           data: x.place,
           info: x.info,
-          has_detail: true,
+          // 편의시설 정보를 못 받았으면 다음에 다시 채워요
+          has_detail: !x.partial,
           updated_at: new Date().toISOString(),
         }));
         for (const row of rows) {
