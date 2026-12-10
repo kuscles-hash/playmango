@@ -382,6 +382,11 @@ export default function Finder() {
               {droppedFit > 0 && ` 날씨·나이에 맞지 않는 ${droppedFit}곳은 뺐어요.`}
               {droppedExtra > 0 && ` 추가 조건에 맞지 않는 ${droppedExtra}곳도 뺐어요.`}
             </p>
+            {query.act === "run" && (query.wx === "rain" || query.wx === "snow") && shown.length < 5 && (
+              <p className="hint">
+                비·눈 오는 날엔 뛰어놀 곳이 대부분 야외라 많이 빠져요. 활동을 &lsquo;상관없음&rsquo;이나 &lsquo;체험·만들기&rsquo;로 바꾸면 실내 장소를 더 볼 수 있어요.
+              </p>
+            )}
             {extras.length > 0 && (
               <button type="button" className="reset" onClick={resetExtra}>추가 조건 초기화</button>
             )}
