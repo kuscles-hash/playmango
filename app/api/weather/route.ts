@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dataKey, keyShape } from "@/lib/dataKey";
 import { nowcastBase, toKmaGrid, toWxKey } from "@/lib/kma";
 
 /**
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ available: false, reason: "한국 안의 위치만 알 수 있어요" }, { status: 400 });
   }
 
-  const key = process.env.KMA_SERVICE_KEY;
+  const key = dataKey("KMA_SERVICE_KEY");
   if (!key) return NextResponse.json({ available: false, reason: "not-configured" });
 
   const { nx, ny } = toKmaGrid(lat, lng);
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
         text.replace(/\s+/g, " ").slice(0, 120);
       // 원인을 알 수 있게 돌려주되, 키 값은 절대 담지 않아요
       const reason = `http ${res.status}: ${String(msg).split(key).join("***")}`;
-      return NextResponse.json({ available: false, reason, base: `${baseDate} ${baseTime}`, grid: `${nx},${ny}` }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ available: false, reason, key: keyShape(key, ["KMA_SERVICE_KEY"]), base: `${baseDate} ${baseTime}`, grid: `${nx},${ny}` }, { headers: { "Cache-Control": "no-store" } });
     }
     return NextResponse.json(
       { available: true, temp, pty: Number.isFinite(pty) ? pty : 0, wx: toWxKey(temp, Number.isFinite(pty) ? pty : 0), observedAt: `${baseDate}${baseTime}` },
