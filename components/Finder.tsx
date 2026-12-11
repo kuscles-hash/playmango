@@ -358,7 +358,7 @@ export default function Finder() {
       <section className="hero" aria-label="장소 찾기">
         <Scene wx={draft.wx} />
         <div className="wrap">
-          <h1>이번 주말, 우리 아이 나이에 딱 맞는 곳</h1>
+          <h1>오늘은<br />여기 가볼까?</h1>
           <p>
             {showLive
               ? `지금 ${topic(live.where)} ${Math.round(live.temp)}°C, ${WX[draft.wx]}이에요. 나이와 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요.`
