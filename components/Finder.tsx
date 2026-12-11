@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Logo, PinIcon, Scene, WxIcon } from "./Art";
+import { Logo, PinIcon, PhotoScene, WxIcon } from "./Art";
 import PlaceCard from "./PlaceCard";
 import PlaceDialog from "./PlaceDialog";
 import SearchBar from "./SearchBar";
@@ -356,7 +356,7 @@ export default function Finder() {
       </header>
 
       <section className="hero" aria-label="장소 찾기">
-        <Scene wx={draft.wx} />
+        <PhotoScene wx={draft.wx} />
         <div className="wrap">
           <h1>오늘은<br />여기 가볼까?</h1>
           <p>

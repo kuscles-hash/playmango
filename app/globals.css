@@ -40,8 +40,14 @@ nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 10p
 .now .d { padding: 6px 10px; white-space: nowrap; min-width: 6em; }
 
 /* 그림 + 검색창 */
-.hero { position: relative; min-height: 440px; display: grid; align-content: space-between; color: #fff; z-index: 2; }
+.hero { position: relative; min-height: 540px; display: grid; align-content: space-between; color: #fff; z-index: 2; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photo-scene { overflow: hidden; background: #3d5a47; }
+.photo-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: photo-in 0.6s ease; }
+/* 밝은 사진(눈)에서도 흰 글씨가 보이게 위·아래를 살짝 어둡게 */
+.photo-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 20, 15, 0.55) 0%, rgba(10, 20, 15, 0.25) 45%, rgba(10, 20, 15, 0.1) 70%, rgba(10, 20, 15, 0.35) 100%); }
+@keyframes photo-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .photo-scene img { animation: none; } }
 .hero .wrap { position: relative; width: 100%; }
 .hero h1 { font-size: clamp(34px, 5vw, 52px); max-width: 13em; text-wrap: balance; padding-top: 36px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
 .hero p { margin: 10px 0 0; font-size: 17px; max-width: 30em; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
