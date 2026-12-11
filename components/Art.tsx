@@ -3,6 +3,25 @@ import type { Kind, WxKey } from "@/lib/types";
 
 // 아래 SVG 문자열은 lib/art.ts 에서 만든 고정 그림이라 사용자 입력이 섞이지 않아요.
 
+/** 날씨별 실사 배경. 날씨를 바꾸면 사진이 바뀌어요. */
+const PHOTO_POS: Record<WxKey, string> = { sun: "50% 60%", cold: "50% 45%", hot: "50% 45%", rain: "50% 55%", snow: "50% 55%" };
+
+export function PhotoScene({ wx }: { wx: WxKey }) {
+  return (
+    <div className="scene photo-scene" aria-hidden="true">
+      <img
+        key={wx}
+        src={`/hero/${wx}.webp`}
+        srcSet={`/hero/${wx}-s.webp 960w, /hero/${wx}.webp 1920w`}
+        sizes="100vw"
+        alt=""
+        style={{ objectPosition: PHOTO_POS[wx] }}
+        fetchPriority="high"
+      />
+    </div>
+  );
+}
+
 export function Scene({ wx }: { wx: WxKey }) {
   return (
     <svg
