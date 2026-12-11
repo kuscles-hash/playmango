@@ -360,9 +360,15 @@ export default function Finder() {
         <div className="wrap">
           <h1>오늘은<br />여기 가볼까?</h1>
           <p>
-            {showLive
-              ? `지금 ${topic(live.where)} ${Math.round(live.temp)}°C, ${WX[draft.wx]}이에요. 나이와 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요.`
-              : "날씨와 나이, 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요."}
+            {showLive ? (
+              <>
+                지금 {topic(live.where)} {Math.round(live.temp)}°C, {WX[draft.wx]}이에요.
+                <br />
+                나이와 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요.
+              </>
+            ) : (
+              "날씨와 나이, 평일·주말을 고르면 놀기 좋은 곳부터 보여드려요."
+            )}
           </p>
         </div>
         <div className="wrap">
