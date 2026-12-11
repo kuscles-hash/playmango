@@ -68,8 +68,8 @@ nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 10p
 .pop label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .pop label:hover { background: #f2f8f4; }
 .pop input { width: 20px; height: 20px; accent-color: var(--g); margin: 0; }
-.go { background: var(--c); color: #fff; border: 0; border-radius: 12px; padding: 0 26px; min-height: 56px; font-family: var(--font-display); font-weight: 700; font-size: 20px; }
-.go:hover { filter: brightness(1.06); }
+.go { background: var(--y); color: #18241d; border: 0; border-radius: 12px; padding: 0 26px; min-height: 56px; font-family: var(--font-display); font-weight: 700; font-size: 20px; }
+.go:hover { filter: brightness(0.96); }
 
 /* 결과 */
 .head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; padding-top: 28px; }
@@ -193,7 +193,7 @@ dialog::backdrop { background: rgba(5, 20, 10, 0.55); }
 .prov { border: 0; border-radius: 10px; min-height: 44px; padding: 0 16px; font-weight: 800; white-space: nowrap; }
 .prov.kakao { background: #fee500; color: #191919; }
 .prov.google { background: #fff; color: #18241d; border: 1px solid #dadce0; }
-.adm { background: var(--c); color: #fff !important; border-radius: 99px; padding: 8px 14px !important; font-weight: 800; }
+.adm { background: var(--y); color: #18241d !important; border-radius: 99px; padding: 8px 14px !important; font-weight: 800; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--y) 30%, var(--bg)); font-size: 15px; font-weight: 600; }
 .notice button { border: 0; background: transparent; font-size: 20px; min-width: 44px; min-height: 44px; }
 
