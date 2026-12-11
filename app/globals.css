@@ -1,7 +1,7 @@
 /* playmango
    생각: 사진 검색 사이트처럼 큰 검색창이 놀이터 그림 위에 있고, 아래에 장소 카드가 격자로 놓여요.
    색: 잎사귀 초록 #12a150, 햇살 노랑 #ffc933, 강조 코랄 #ff6b4a. 밤에는 짙은 초록 바탕.
-   글꼴: 제목 Jua, 본문 Pretendard.
+   글꼴: 로고 Jua, 제목·본문 Pretendard (제목은 굵게).
    색과 글꼴은 아래 :root 한 곳에서 바꾸면 사이트 전체에 적용돼요. */
 
 :root {
@@ -16,14 +16,17 @@
   --gd: light-dark(#0c7a3c, #4fd18a);
   --y: #ffc933;
   --c: #ff6b4a;
-  --font-display: Jua, Pretendard, sans-serif;
+  --font-logo: Jua, Pretendard, sans-serif;
   --font-text: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-display: var(--font-text);
 }
 
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--font-text); overflow-x: clip; word-break: keep-all; }
-h1, h2, h3, .logo { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.01em; line-height: 1.1; margin: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; margin: 0; }
+h1 { font-weight: 800; }
+.logo { font-family: var(--font-logo); font-weight: 400; letter-spacing: -0.01em; line-height: 1.1; margin: 0; }
 button, select, input, textarea { font: inherit; font-size: 16px; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
@@ -65,7 +68,7 @@ nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 10p
 .pop label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .pop label:hover { background: #f2f8f4; }
 .pop input { width: 20px; height: 20px; accent-color: var(--g); margin: 0; }
-.go { background: var(--c); color: #fff; border: 0; border-radius: 12px; padding: 0 26px; min-height: 56px; font-family: var(--font-display); font-size: 21px; }
+.go { background: var(--c); color: #fff; border: 0; border-radius: 12px; padding: 0 26px; min-height: 56px; font-family: var(--font-display); font-weight: 700; font-size: 20px; }
 .go:hover { filter: brightness(1.06); }
 
 /* 결과 */
@@ -130,7 +133,7 @@ dialog::backdrop { background: rgba(5, 20, 10, 0.55); }
 .info dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .sum div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
-.sum b { display: block; font-size: 22px; font-family: var(--font-display); font-weight: 400; }
+.sum b { display: block; font-size: 22px; font-family: var(--font-display); font-weight: 700; }
 .rv { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; display: grid; gap: 6px; }
 .rv .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .rv .tags span { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px; white-space: nowrap; }
