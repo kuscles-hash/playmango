@@ -11,12 +11,13 @@ import { PLACES } from "@/lib/places";
 import { loadPlaces } from "@/lib/placeStore";
 import { REGIONS } from "@/lib/regions";
 import { isShared, listReviews, saveReview } from "@/lib/reviews";
-import { rank } from "@/lib/score";
+import { rank, scorePlace } from "@/lib/score";
 import { loadQuery, saveQuery } from "@/lib/storage";
 import { LOGIN_PROVIDERS, PROVIDER_LABEL, supabase, type LoginProvider } from "@/lib/supabase";
 import type { Place, Query, Review, ReviewInput, WxKey } from "@/lib/types";
 
 const PAGE_SIZE = 30;
+const nameKey = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 const ROUTE_BATCH = 30;
 
 const BASE: Query = { day: "we", wx: "sun", age: 1, region: "all", from: "", dist: "all", fee: "all", act: "all", fac: [] };
@@ -66,7 +67,7 @@ export default function Finder() {
   const shared = isShared();
   const [userId, setUserId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [rawReviews, setReviews] = useState<Review[]>([]);
   const [notice, setNotice] = useState("");
   const loginRef = useRef<HTMLDetailsElement>(null);
 
@@ -81,6 +82,20 @@ export default function Finder() {
   const [places, setPlaces] = useState<Place[]>(PLACES);
   const [fromDb, setFromDb] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
+  // 장소 이름으로 찾기
+  const [nameQ, setNameQ] = useState("");
+
+  // 예시 장소에 달린 리뷰는 같은 이름의 관광공사 장소로 옮겨서 보여줘요
+  const reviews = useMemo(() => {
+    if (!fromDb) return rawReviews;
+    const byName = new Map(places.map((p) => [nameKey(p.name) + p.region, p.id]));
+    const alias = new Map<string, string>();
+    for (const s of PLACES) {
+      const id = byName.get(nameKey(s.name) + s.region);
+      if (id) alias.set(s.id, id);
+    }
+    return rawReviews.map((r) => (alias.has(r.placeId) ? { ...r, placeId: alias.get(r.placeId)! } : r));
+  }, [rawReviews, places, fromDb]);
   useEffect(() => {
     loadPlaces()
       .then((r) => {
@@ -242,7 +257,18 @@ export default function Finder() {
   }, [askKey]);
   const anyLive = !!liveMinutes && Object.values(liveMinutes).some((m) => typeof m === "number");
 
-  const { shown, droppedFit, droppedExtra } = useMemo(() => rank(places, query, reviews, minutesOf), [places, query, reviews, minutesOf]);
+  const ranked = useMemo(() => rank(places, query, reviews, minutesOf), [places, query, reviews, minutesOf]);
+  const { droppedFit, droppedExtra } = ranked;
+  const nameKeyQ = nameKey(nameQ);
+  // 이름으로 찾을 때는 조건과 상관없이 이름이 맞는 곳을 모두 보여줘요 (리뷰가 있는 곳 먼저)
+  const shown = useMemo(() => {
+    if (!nameKeyQ) return ranked.shown;
+    const count = (id: string) => reviews.filter((r) => r.placeId === id).length;
+    return places
+      .filter((p) => nameKey(p.name).includes(nameKeyQ))
+      .map((p) => scorePlace(p, query, reviews, minutesOf))
+      .sort((a, b) => count(b.place.id) - count(a.place.id) || b.score - a.score);
+  }, [nameKeyQ, ranked, places, query, reviews, minutesOf]);
   const openPlace = places.find((p) => p.id === openId) ?? null;
   const fromLabel = query.from === HERE ? "현재 위치" : query.from;
 
@@ -379,6 +405,28 @@ export default function Finder() {
       <main className="wrap" id="results">
         <div className="head">
           <div>
+            <div className="namesearch">
+              <input
+                type="search"
+                value={nameQ}
+                onChange={(e) => {
+                  setNameQ(e.target.value);
+                  setLimit(PAGE_SIZE);
+                }}
+                placeholder="장소 이름으로 찾기 (예: 어린이박물관)"
+                aria-label="장소 이름으로 찾기"
+              />
+            </div>
+            {nameKeyQ ? (
+              <>
+                <h2>&lsquo;{nameQ.trim()}&rsquo; 검색 결과</h2>
+                <p>
+                  이름에 &lsquo;{nameQ.trim()}&rsquo; 글자가 들어간 {shown.length}곳이에요. 검색 조건과 상관없이 모두 보여드리고, 리뷰가 있는 곳을 먼저 놓았어요.{" "}
+                  <button type="button" className="reset" onClick={() => setNameQ("")}>이름 검색 지우기</button>
+                </p>
+              </>
+            ) : (
+            <>
             <h2>
               {query.region === "all" ? "전국" : query.region} · {DAY[query.day]} · {WX[query.wx]} · {AGE[query.age]}
             </h2>
@@ -396,6 +444,8 @@ export default function Finder() {
             {extras.length > 0 && (
               <button type="button" className="reset" onClick={resetExtra}>추가 조건 초기화</button>
             )}
+            </>
+            )}
           </div>
           <span className="sample">
             {fromDb
@@ -412,7 +462,7 @@ export default function Finder() {
                 <PlaceCard
                   key={x.place.id}
                   item={x}
-                  top={i === 0}
+                  top={!nameKeyQ && i === 0}
                   age={query.age}
                   reviewCount={rs.length}
                   verifiedCount={rs.filter((r) => r.proofStatus === "ok").length}
@@ -421,7 +471,7 @@ export default function Finder() {
               );
             })
           ) : (
-            <div className="empty">조건에 맞는 곳이 없어요. 지역을 &quot;전체&quot;로 바꾸거나 이동 시간, 입장료 같은 추가 조건을 줄여보세요.</div>
+            <div className="empty">{nameKeyQ ? "이름이 맞는 곳이 없어요. 띄어쓰기 없이 짧게 써보세요." : <>조건에 맞는 곳이 없어요. 지역을 &quot;전체&quot;로 바꾸거나 이동 시간, 입장료 같은 추가 조건을 줄여보세요.</>}</div>
           )}
         </div>
         {shown.length > limit && (
