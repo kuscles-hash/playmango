@@ -72,6 +72,9 @@ nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 10p
 .head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; padding-top: 28px; }
 .head h2 { font-size: 32px; }
 .head p { margin: 4px 0 0; color: var(--mute); }
+.namesearch { margin-bottom: 14px; }
+.namesearch input { width: min(100%, 420px); font: inherit; font-size: 16px; padding: 10px 14px; border: 1px solid #d5ddd8; border-radius: 12px; background: #fff; }
+.namesearch input:focus { outline: 2px solid #3fa35d; outline-offset: 1px; }
 .head p.hint { color: var(--ink, inherit); background: #fff7e0; border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
 .sample { font-size: 13px; color: var(--mute); max-width: 34em; }
 .reset { border: 0; background: transparent; color: var(--mute); font-weight: 700; min-height: 44px; padding: 0; text-decoration: underline; }
