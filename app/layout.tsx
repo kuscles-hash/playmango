@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     images: [{ url: "/hero/sun.webp", width: 1920, height: 1080, alt: "호숫가 테라스 풍경" }],
   },
   // 네이버·구글 사이트 소유 확인 코드 (받으면 여기에 넣어요)
-  verification: {},
+  verification: { other: { "naver-site-verification": "803be2edfa158faad1e83d63f9032a3f4b2498e9" } },
 };
 
 export const viewport: Viewport = {
