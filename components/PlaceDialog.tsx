@@ -74,9 +74,10 @@ function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, sh
   const mine = list.find((r) => r.mine);
   const [info, setInfo] = useState<PlaceInfo | null>(null);
   useEffect(() => {
-    if (p.origin === "kto") loadInfo(p.id).then(setInfo).catch(() => {});
+    if (p.origin) loadInfo(p.id).then(setInfo).catch(() => {});
   }, [p.id, p.origin]);
   const kto = p.origin === "kto";
+  const pfc = p.origin === "pfc";
 
   return (
     <>
@@ -91,12 +92,16 @@ function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, sh
           <h2 id="dTitle">{p.name}</h2>
           <div className="meta">
             {p.region} · {IO[p.io]}
-            {kto ? <span className="src">관광공사</span> : !p.checked && <span className="est">추정 정보</span>}
+            {kto ? <span className="src">관광공사</span> : pfc ? <span className="src">키즈카페</span> : !p.checked && <span className="est">추정 정보</span>}
           </div>
           <p className="tip">{p.tip}</p>
           {kto ? (
             <p className="note">
               주소·운영 시간·요금·편의시설은 한국관광공사 공공데이터예요{info?.updated && ` (${info.updated} 수정)`}. 나이·날씨 점수는 장소 종류로 어림하고, 리뷰가 쌓이면 바뀌어요.
+            </p>
+          ) : pfc ? (
+            <p className="note">
+              이름·주소는 행정안전부 어린이놀이시설 공공데이터예요 (놀이시설 안전검사를 받은 키즈카페). 운영 시간·요금·주차는 공공데이터에 없어요. 입장료는 공공·민간 여부로 어림한 값이니, 가기 전에 전화나 지도 앱으로 확인해주세요.
             </p>
           ) : (
             !p.checked && <p className="note">아래 정보는 아직 공식 출처로 확인하지 않은 어림값이에요. 가기 전에 시설 홈페이지를 확인해주세요.</p>

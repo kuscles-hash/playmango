@@ -60,6 +60,7 @@ const DEFAULTS: Record<Kind, { io: Place["io"]; weather: W; age: A; crowd: C; ac
   beach: { io: "out", weather: [3, 0, 3, 0, 0], age: [1, 3, 3], crowd: [1, 3], act: ["run"], tip: "모래놀이 도구를 챙기세요." },
   theme: { io: "mix", weather: [3, 1, 1, 0, 1], age: [1, 2, 3], crowd: [2, 3], act: ["run", "see"], tip: "이용 나이·키 제한을 미리 확인하세요." },
   farm: { io: "out", weather: [3, 1, 1, 0, 1], age: [2, 3, 3], crowd: [1, 3], act: ["make", "run", "see"], tip: "동물 체험은 시간이 정해져 있을 수 있어요." },
+  kids: { io: "in", weather: [2, 3, 3, 3, 3], age: [3, 3, 2], crowd: [2, 3], act: ["run"], tip: "실내라 날씨 걱정 없이 뛰어놀 수 있어요." },
   park: { io: "out", weather: [3, 1, 1, 0, 2], age: [3, 3, 2], crowd: [1, 3], act: ["run"], tip: "날씨 좋은 날 뛰어놀기 좋아요." },
 };
 

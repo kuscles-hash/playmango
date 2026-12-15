@@ -3,7 +3,7 @@ export type WxKey = "sun" | "cold" | "hot" | "rain" | "snow";
 export type AgeGroup = 0 | 1 | 2;
 export type Activity = "run" | "see" | "make";
 export type FacKey = "parking" | "stroller" | "nursing";
-export type Kind = "park" | "museum" | "water" | "theme" | "beach" | "cave" | "farm";
+export type Kind = "park" | "museum" | "water" | "theme" | "beach" | "cave" | "farm" | "kids";
 
 /** 0 = 무료, 1 = 1만 원 이하, 2 = 1만 원 넘음 */
 export type FeeLevel = 0 | 1 | 2;
@@ -41,8 +41,8 @@ export interface Place {
   /** 공식 출처로 확인했는지. false면 화면에 "추정"으로 표시 */
   checked: boolean;
   source?: { url: string; checkedOn: string };
-  /** 한국관광공사 공공데이터에서 가져온 장소면 "kto" */
-  origin?: "kto";
+  /** 공공데이터에서 가져온 장소: 한국관광공사 "kto", 행정안전부 어린이놀이시설(키즈카페) "pfc" */
+  origin?: "kto" | "pfc";
   /** 대표 사진 주소 (관광공사) */
   image?: string;
 }
