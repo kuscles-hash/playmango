@@ -89,6 +89,7 @@ const KIND_COLORS: Record<Kind, [string, string]> = {
   beach: ["#ffd77a", "#2aa3d6"],
   cave: ["#9b8bd6", "#4b3d8f"],
   farm: ["#b5d96b", "#6e9c2c"],
+  kids: ["#ff8fb1", "#d9487a"],
 };
 
 /** 장소 종류별 카드 그림 */
@@ -101,6 +102,7 @@ export function thumbSvg(kind: Kind): string {
     theme: `<circle cx="120" cy="82" r="44" fill="none" stroke="#fff" stroke-width="6"/><g stroke="#fff" stroke-width="3"><line x1="120" y1="38" x2="120" y2="126"/><line x1="76" y1="82" x2="164" y2="82"/><line x1="89" y1="51" x2="151" y2="113"/><line x1="151" y1="51" x2="89" y2="113"/></g><path d="M100 140 L120 82 L140 140" stroke="#fff" stroke-width="6" fill="none"/>`,
     beach: `<rect x="0" y="95" width="240" height="55" fill="#f6dca0"/><path d="M0 95 Q60 85 120 95 T240 95 V80 H0Z" fill="${b}"/><path d="M150 100 a30 24 0 0 1 60 0Z" fill="#ff6b4a"/><line x1="180" y1="100" x2="180" y2="130" stroke="#fff" stroke-width="3"/><circle cx="60" cy="40" r="18" fill="#fff6c2"/>`,
     cave: `<path d="M40 140 Q50 40 120 36 Q190 40 200 140Z" fill="#2a2150"/><circle cx="120" cy="96" r="18" fill="#ffd95e" opacity=".9"/>`,
+    kids: `<path d="M62 126 V70 L98 50 V126" fill="#fff" opacity=".9"/><path d="M98 64 Q150 70 168 126" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/><g opacity=".9"><circle cx="150" cy="56" r="10" fill="#ffe066"/><circle cx="176" cy="74" r="8" fill="#7fd3ff"/><circle cx="190" cy="104" r="9" fill="#9be38a"/></g><g fill="${b}"><rect x="70" y="80" width="20" height="5"/><rect x="70" y="96" width="20" height="5"/><rect x="70" y="112" width="20" height="5"/></g>`,
     farm: `<rect x="80" y="70" width="70" height="50" fill="#e0553a"/><path d="M72 72 L115 40 L158 72Z" fill="#fff"/><rect x="105" y="92" width="20" height="28" fill="#fff"/><circle cx="185" cy="110" r="12" fill="#fff"/>`,
   };
   return `<rect width="240" height="150" fill="${a}"/><circle cx="210" cy="20" r="70" fill="${b}" opacity=".35"/><path d="M0 130 Q120 110 240 128 V150 H0Z" fill="${b}" opacity=".5"/>${icon[kind]}`;

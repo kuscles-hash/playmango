@@ -25,7 +25,7 @@ export async function loadPlaces(): Promise<{ places: Place[]; fromDb: boolean }
 
 export async function loadInfo(id: string): Promise<PlaceInfo | null> {
   const sb = supabase();
-  if (!sb || !id.startsWith("kto-")) return null;
+  if (!sb || !/^(kto|pfc)-/.test(id)) return null;
   const { data } = await sb.from("places").select("info").eq("id", id).maybeSingle();
   return (data?.info as PlaceInfo) ?? null;
 }
@@ -34,7 +34,7 @@ export async function loadInfo(id: string): Promise<PlaceInfo | null> {
 export async function placeNames(ids: string[]): Promise<Record<string, string>> {
   const names: Record<string, string> = Object.fromEntries(PLACES.map((p) => [p.id, p.name]));
   const sb = supabase();
-  const want = ids.filter((id) => id.startsWith("kto-"));
+  const want = ids.filter((id) => /^(kto|pfc)-/.test(id));
   if (sb && want.length) {
     const { data } = await sb.from("places").select("id,data->>name").in("id", want);
     for (const row of (data ?? []) as unknown as { id: string; name: string }[]) names[row.id] = row.name;

@@ -161,6 +161,66 @@ export default function AdminImport() {
     setBusy(false);
   }
 
+  /** 행정안전부 어린이놀이시설 목록을 처음부터 끝까지 넘기며 키즈카페만 저장해요 (약 86번 호출) */
+  async function runKids() {
+    if (!sb) return;
+    setBusy(true);
+    setLog([]);
+    try {
+      const known = new Set<string>();
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from("places").select("id").like("id", "pfc-%").range(from, from + 999);
+        if (error) throw new Error(error.message);
+        for (const r of data ?? []) known.add(r.id);
+        if (!data || data.length < 1000) break;
+      }
+      say(`이미 저장된 키즈카페 ${known.size.toLocaleString()}곳`);
+      let found = 0;
+      let added = 0;
+      let pages = 1;
+      for (let page = 1; page <= pages && page <= 200; page++) {
+        let d: { places?: { place: Place; info: PlaceInfo }[]; pages?: number | null; rows?: number; raw?: string; error?: string } | null = null;
+        for (let tryNo = 0; tryNo < 3; tryNo++) {
+          const res = await fetch(`/api/play?page=${page}`, { headers: { Authorization: `Bearer ${await token()}` } });
+          d = await res.json().catch(() => null);
+          if (res.ok && d?.places) break;
+          if (/LIMITED|EXCEED|SERVICE_KEY|등록되지|운영자/.test(String(d?.error))) break;
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        if (!d?.places) throw new Error(`${page}쪽: ${d?.error ?? "응답이 없어요"}`);
+        if (page === 1) {
+          pages = d.pages ?? 1;
+          if (!d.rows && d.raw) say(`↳ 응답이 비어 있어요: ${d.raw}`);
+        }
+        const fresh = d.places.filter((f) => !known.has(f.place.id));
+        const rows = fresh.map((f) => ({
+          id: f.place.id,
+          region: f.place.region,
+          data: f.place,
+          info: f.info,
+          kto_type: null,
+          kto_modified: null,
+          has_bf: false,
+          has_detail: true,
+          updated_at: new Date().toISOString(),
+        }));
+        if (rows.length) {
+          const { error } = await sb.from("places").upsert(rows);
+          if (error) throw new Error(error.message);
+        }
+        for (const r of rows) known.add(r.id);
+        found += d.places.length;
+        added += rows.length;
+        if (page % 5 === 0 || page === pages) say(`${page} / ${pages}쪽 · 키즈카페 ${found.toLocaleString()}곳 찾음 · 새로 ${added.toLocaleString()}곳 저장`);
+      }
+      say(`끝났어요. 새로 저장한 키즈카페 ${added.toLocaleString()}곳. 메인 화면을 새로고침하면 보여요.`);
+    } catch (e) {
+      say(`실패 — ${e instanceof Error ? e.message : e}`);
+    }
+    await refreshStat();
+    setBusy(false);
+  }
+
   return (
     <section className="imp">
       <h2>장소 불러오기 (한국관광공사)</h2>
@@ -191,6 +251,12 @@ export default function AdminImport() {
         </label>
         <button className="go" disabled={busy || !stat?.todo} onClick={runDetail}>2. 상세 정보 채우기</button>
       </div>
+      <div className="row">
+        <button className="go" disabled={busy} onClick={runKids}>3. 키즈카페 불러오기 (행정안전부)</button>
+      </div>
+      <p className="note">
+        키즈카페는 행정안전부 어린이놀이시설 정보에서 &lsquo;놀이제공영업소&rsquo;로 등록된 운영 중인 곳만 가져와요. 전국 목록을 1,000줄씩 약 86번 넘겨 봐서 몇 분 걸려요. 다시 눌러도 이미 있는 곳은 건너뛰어요.
+      </p>
       <p className="note">
         공공데이터 개발 계정은 하루 1,000번까지 부를 수 있어요. 목록은 지역마다 몇 번이면 되고, 상세 정보는 한 곳에 1~2번이라 며칠에 나눠 채워요. 창을 닫지 말고 기다려주세요.
       </p>

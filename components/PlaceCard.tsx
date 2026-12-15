@@ -35,7 +35,7 @@ export default function PlaceCard({ item, top, age, reviewCount, verifiedCount, 
           )}
           {` · 리뷰 ${reviewCount}개`}
           {verifiedCount > 0 && ` (인증 ${verifiedCount})`}
-          {p.origin === "kto" ? <span className="src">관광공사</span> : !p.checked && <span className="est">추정</span>}
+          {p.origin === "kto" ? <span className="src">관광공사</span> : p.origin === "pfc" ? <span className="src">키즈카페</span> : !p.checked && <span className="est">추정</span>}
         </div>
         <div className="why">
           {reasons.map((r) => (
