@@ -12,6 +12,7 @@ interface Props {
   place: Place | null;
   query: Query;
   reviews: Review[];
+  views: number;
   minutes: number | null;
   liveRoute: boolean;
   fromLabel: string;
@@ -59,7 +60,7 @@ export default function PlaceDialog(props: Props) {
   );
 }
 
-function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, shared, signedIn, onLogin, onSave, close }: Props & { place: Place; close: () => void }) {
+function Detail({ place: p, query: q, reviews, views, minutes, liveRoute, fromLabel, shared, signedIn, onLogin, onSave, close }: Props & { place: Place; close: () => void }) {
   const list = reviews
     .filter((r) => r.placeId === p.id)
     .sort(
@@ -92,6 +93,7 @@ function Detail({ place: p, query: q, reviews, minutes, liveRoute, fromLabel, sh
           <h2 id="dTitle">{p.name}</h2>
           <div className="meta">
             {p.region} · {IO[p.io]}
+            {views > 0 && ` · 조회 ${views.toLocaleString()}`}
             {kto ? <span className="src">관광공사</span> : pfc ? <span className="src">키즈카페</span> : !p.checked && <span className="est">추정 정보</span>}
           </div>
           <p className="tip">{p.tip}</p>

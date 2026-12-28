@@ -206,3 +206,55 @@ grant insert, update, delete on table public.places to authenticated;
 -- 3. 아래 줄의 맨 앞 "-- " 를 지우고 UID 를 붙여넣은 뒤, 그 줄만 선택해서 Run 해요.
 -- insert into public.admins (user_id) values ('여기에-User-UID-붙여넣기');
 -------------------------------------------------------------------------------
+
+-------------------------------------------------------------------------------
+-- 장소 조회수
+-- 장소 창을 열면 1 올라가요. 같은 브라우저가 같은 장소를 같은 날 여러 번 열면 한 번만 세요.
+-- place_view_log 는 하루 중복을 막는 용도라 이틀 지난 기록은 지워요 (누가 봤는지 남기지 않아요).
+-------------------------------------------------------------------------------
+create table if not exists public.place_views (
+  place_id text primary key check (char_length(place_id) between 1 and 40),
+  views integer not null default 0
+);
+create table if not exists public.place_view_log (
+  place_id text not null,
+  viewer text not null,
+  day date not null default current_date,
+  primary key (place_id, viewer, day)
+);
+create index if not exists place_view_log_day on public.place_view_log (day);
+alter table public.place_views enable row level security;
+alter table public.place_view_log enable row level security;
+
+drop policy if exists "views are public" on public.place_views;
+create policy "views are public" on public.place_views for select using (true);
+grant select on table public.place_views to anon, authenticated;
+revoke all on table public.place_view_log from anon, authenticated;
+
+create or replace function public.view_place(pid text, viewer text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare n integer;
+begin
+  if pid is null or pid !~ '^[a-z0-9-]{1,40}$' or viewer is null or viewer !~ '^[0-9a-f-]{16,40}$' then
+    return null;
+  end if;
+  insert into place_view_log (place_id, viewer) values (pid, viewer) on conflict do nothing;
+  if found then
+    insert into place_views (place_id, views) values (pid, 1)
+    on conflict (place_id) do update set views = place_views.views + 1
+    returning views into n;
+  else
+    select views into n from place_views where place_id = pid;
+  end if;
+  if random() < 0.02 then
+    delete from place_view_log where day < current_date - 1;
+  end if;
+  return n;
+end;
+$$;
+revoke all on function public.view_place(text, text) from public;
+grant execute on function public.view_place(text, text) to anon, authenticated;

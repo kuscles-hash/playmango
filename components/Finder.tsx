@@ -9,6 +9,7 @@ import { HERE, ORIGINS, REGION_CENTER, originPoint, travelMinutes } from "@/lib/
 import { ACT, AGE, DAY, DIST_OPTIONS, FAC, FEE_OPTIONS, WX, topic } from "@/lib/labels";
 import { PLACES } from "@/lib/places";
 import { loadPlaces } from "@/lib/placeStore";
+import { loadViews, recordView } from "@/lib/views";
 import { REGIONS } from "@/lib/regions";
 import { isShared, listReviews, saveReview } from "@/lib/reviews";
 import { rank, scorePlace } from "@/lib/score";
@@ -84,6 +85,8 @@ export default function Finder() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   // 장소 이름으로 찾기
   const [nameQ, setNameQ] = useState("");
+  // 장소 조회수
+  const [views, setViews] = useState<Record<string, number>>({});
 
   // 예시 장소에 달린 리뷰는 같은 이름의 관광공사 장소로 옮겨서 보여줘요
   const reviews = useMemo(() => {
@@ -103,7 +106,15 @@ export default function Finder() {
         setFromDb(r.fromDb);
       })
       .catch(() => setNotice("장소를 불러오지 못해 예시 장소를 보여드려요. 잠시 뒤 새로고침해주세요."));
+    loadViews().then(setViews).catch(() => {});
   }, []);
+
+  function openPlaceById(id: string) {
+    setOpenId(id);
+    recordView(id).then((n) => {
+      if (n !== null) setViews((v) => ({ ...v, [id]: n }));
+    });
+  }
 
   // 브라우저에서만 알 수 있는 값은 화면이 뜬 뒤에 불러와요
   useEffect(() => {
@@ -466,7 +477,8 @@ export default function Finder() {
                   age={query.age}
                   reviewCount={rs.length}
                   verifiedCount={rs.filter((r) => r.proofStatus === "ok").length}
-                  onOpen={() => setOpenId(x.place.id)}
+                  views={views[x.place.id] ?? 0}
+                  onOpen={() => openPlaceById(x.place.id)}
                 />
               );
             })
@@ -508,6 +520,7 @@ export default function Finder() {
         place={openPlace}
         query={query}
         reviews={reviews}
+        views={openPlace ? (views[openPlace.id] ?? 0) : 0}
         minutes={openPlace ? minutesOf(openPlace) : null}
         liveRoute={!!(openPlace && typeof liveMinutes?.[openPlace.id] === "number")}
         fromLabel={fromLabel}
