@@ -11,10 +11,11 @@ interface Props {
   age: AgeGroup;
   reviewCount: number;
   verifiedCount: number;
+  views: number;
   onOpen: () => void;
 }
 
-export default function PlaceCard({ item, top, age, reviewCount, verifiedCount, onOpen }: Props) {
+export default function PlaceCard({ item, top, age, reviewCount, verifiedCount, views, onOpen }: Props) {
   const { place: p, score, reasons, minutes } = item;
   return (
     <button className="card" onClick={onOpen}>
@@ -35,6 +36,7 @@ export default function PlaceCard({ item, top, age, reviewCount, verifiedCount, 
           )}
           {` · 리뷰 ${reviewCount}개`}
           {verifiedCount > 0 && ` (인증 ${verifiedCount})`}
+          {views > 0 && ` · 조회 ${views.toLocaleString()}`}
           {p.origin === "kto" ? <span className="src">관광공사</span> : p.origin === "pfc" ? <span className="src">키즈카페</span> : !p.checked && <span className="est">추정</span>}
         </div>
         <div className="why">
